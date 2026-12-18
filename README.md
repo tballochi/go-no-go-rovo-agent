@@ -86,6 +86,7 @@ Rovo Chat  ->  rovo:agent "Go/No-Go" (prompt: never compute, always cite keys)
 
 - **Actions:** `assess-release-readiness` (with optional `descope`), `draft-release-notes`, `get-release-issues`, `publish-decision-record`.
 - **Scopes:** `read:jira-work`, `read:space:confluence`, `write:page:confluence`, `read:content.permission:confluence`. The only write is one new Confluence page, on request.
+- **Guided next step:** a `followUpPrompt` makes Rovo suggest the next useful question (simulate, notes, publish) with the real Jira keys.
 - **No LLM call from our code.** Rovo does the conversation, our functions provide data and arithmetic.
 
 ### Real challenges

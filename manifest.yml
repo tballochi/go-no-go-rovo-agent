@@ -54,6 +54,13 @@ modules:
         - Can we ship 2.5.0 of ORB?
         - Write the release notes for ORB 2.4.0
         - What if we move ORB-2 and ORB-5 out of 2.4?
+      # followUpPrompt: Rovo uses it to suggest next questions after each answer.
+      # We steer suggestions toward the four things this agent can actually do.
+      followUpPrompt: |
+        Suggest up to three short follow-up questions the Product Owner could ask next, only among these actions:
+        re-check the readiness of the same version, simulate moving specific blocking Jira keys out of the release,
+        draft the release notes for that version, or publish the decision record to a Confluence space.
+        Use the real project key, version and Jira keys from the conversation. Never suggest anything else.
       actions:
         - assess-release-readiness
         - draft-release-notes
