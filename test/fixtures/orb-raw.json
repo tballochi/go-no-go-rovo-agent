@@ -1,0 +1,1636 @@
+{
+  "storyPointFields": [
+    {
+      "id": "customfield_10031",
+      "name": "Story Points"
+    },
+    {
+      "id": "customfield_10016",
+      "name": "Story point estimate"
+    }
+  ],
+  "versions": [
+    {
+      "id": "10100",
+      "name": "2.4.0",
+      "released": false
+    },
+    {
+      "id": "10101",
+      "name": "2.5.0",
+      "released": false
+    }
+  ],
+  "search": {
+    "2.4.0": {
+      "issues": [
+        {
+          "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+          "id": "66400",
+          "self": "https://example.atlassian.net/rest/api/3/issue/66400",
+          "key": "ORB-1",
+          "fields": {
+            "customfield_10016": null,
+            "summary": "Payment confirmation screen crashes on Android 14 when a card is declined",
+            "issuetype": {
+              "self": "https://example.atlassian.net/rest/api/3/issuetype/10005",
+              "id": "10005",
+              "description": "Un problème ou une erreur.",
+              "iconUrl": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10303?size=medium",
+              "name": "Bug",
+              "subtask": false,
+              "avatarId": 10303,
+              "hierarchyLevel": 0
+            },
+            "components": [
+              {
+                "self": "https://example.atlassian.net/rest/api/3/component/10100",
+                "id": "10100",
+                "name": "Payments"
+              }
+            ],
+            "description": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Steps: add a test card that is declined, confirm payment. The app closes. Seen on Android 14 test devices only."
+                    }
+                  ]
+                }
+              ]
+            },
+            "priority": {
+              "self": "https://example.atlassian.net/rest/api/3/priority/10000",
+              "iconUrl": "https://example.atlassian.net/images/icons/priorities/blocker_new.svg",
+              "name": "Critique",
+              "id": "10000"
+            },
+            "status": {
+              "self": "https://example.atlassian.net/rest/api/3/status/10000",
+              "description": "",
+              "iconUrl": "https://example.atlassian.net/",
+              "name": "À faire",
+              "id": "10000",
+              "statusCategory": {
+                "self": "https://example.atlassian.net/rest/api/3/statuscategory/2",
+                "id": 2,
+                "key": "new",
+                "colorName": "blue-gray",
+                "name": "A faire"
+              }
+            },
+            "labels": []
+          }
+        },
+        {
+          "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+          "id": "66401",
+          "self": "https://example.atlassian.net/rest/api/3/issue/66401",
+          "key": "ORB-2",
+          "fields": {
+            "customfield_10016": null,
+            "summary": "Push notifications are delivered twice after the app resumes from background",
+            "issuetype": {
+              "self": "https://example.atlassian.net/rest/api/3/issuetype/10005",
+              "id": "10005",
+              "description": "Un problème ou une erreur.",
+              "iconUrl": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10303?size=medium",
+              "name": "Bug",
+              "subtask": false,
+              "avatarId": 10303,
+              "hierarchyLevel": 0
+            },
+            "components": [
+              {
+                "self": "https://example.atlassian.net/rest/api/3/component/10101",
+                "id": "10101",
+                "name": "Notifications"
+              }
+            ],
+            "description": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "When the app resumes, the notification listener registers again, so each push is shown twice."
+                    }
+                  ]
+                }
+              ]
+            },
+            "priority": {
+              "self": "https://example.atlassian.net/rest/api/3/priority/1",
+              "iconUrl": "https://example.atlassian.net/images/icons/priorities/highest_new.svg",
+              "name": "Highest",
+              "id": "1"
+            },
+            "status": {
+              "self": "https://example.atlassian.net/rest/api/3/status/3",
+              "description": "Ce ticket est en cours de traitement par la personne assignée.",
+              "iconUrl": "https://example.atlassian.net/images/icons/statuses/inprogress.png",
+              "name": "En cours",
+              "id": "3",
+              "statusCategory": {
+                "self": "https://example.atlassian.net/rest/api/3/statuscategory/4",
+                "id": 4,
+                "key": "indeterminate",
+                "colorName": "yellow",
+                "name": "En cours"
+              }
+            },
+            "labels": []
+          }
+        },
+        {
+          "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+          "id": "66402",
+          "self": "https://example.atlassian.net/rest/api/3/issue/66402",
+          "key": "ORB-3",
+          "fields": {
+            "customfield_10016": 5,
+            "summary": "Remove the legacy v1 login endpoint",
+            "issuetype": {
+              "self": "https://example.atlassian.net/rest/api/3/issuetype/10022",
+              "id": "10022",
+              "description": "Une fonctionnalité exprimée sous la forme d'un objectif utilisateur.",
+              "iconUrl": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+              "name": "Story",
+              "subtask": false,
+              "avatarId": 10315,
+              "hierarchyLevel": 0
+            },
+            "components": [
+              {
+                "self": "https://example.atlassian.net/rest/api/3/component/10102",
+                "id": "10102",
+                "name": "Authentication"
+              }
+            ],
+            "description": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "The mobile client now only calls the v2 login endpoint. The v1 endpoint is switched off server side."
+                    }
+                  ]
+                }
+              ]
+            },
+            "customfield_10031": 5,
+            "priority": {
+              "self": "https://example.atlassian.net/rest/api/3/priority/2",
+              "iconUrl": "https://example.atlassian.net/images/icons/priorities/high_new.svg",
+              "name": "High",
+              "id": "2"
+            },
+            "status": {
+              "self": "https://example.atlassian.net/rest/api/3/status/10002",
+              "description": "",
+              "iconUrl": "https://example.atlassian.net/",
+              "name": "Terminé(e)",
+              "id": "10002",
+              "statusCategory": {
+                "self": "https://example.atlassian.net/rest/api/3/statuscategory/3",
+                "id": 3,
+                "key": "done",
+                "colorName": "green",
+                "name": "Terminé"
+              }
+            },
+            "labels": [
+              "breaking-change"
+            ]
+          }
+        },
+        {
+          "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+          "id": "66403",
+          "self": "https://example.atlassian.net/rest/api/3/issue/66403",
+          "key": "ORB-4",
+          "fields": {
+            "customfield_10016": 3,
+            "summary": "Rename notification preference keys to the new naming scheme",
+            "issuetype": {
+              "self": "https://example.atlassian.net/rest/api/3/issuetype/10022",
+              "id": "10022",
+              "description": "Une fonctionnalité exprimée sous la forme d'un objectif utilisateur.",
+              "iconUrl": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+              "name": "Story",
+              "subtask": false,
+              "avatarId": 10315,
+              "hierarchyLevel": 0
+            },
+            "components": [
+              {
+                "self": "https://example.atlassian.net/rest/api/3/component/10101",
+                "id": "10101",
+                "name": "Notifications"
+              }
+            ],
+            "description": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Preference keys move from snake_case to dotted names."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Migration: existing preferences are converted on first launch. Integrators reading the old keys must switch to the new names listed in the settings schema."
+                    }
+                  ]
+                }
+              ]
+            },
+            "customfield_10031": 3,
+            "priority": {
+              "self": "https://example.atlassian.net/rest/api/3/priority/3",
+              "iconUrl": "https://example.atlassian.net/images/icons/priorities/medium_new.svg",
+              "name": "Medium",
+              "id": "3"
+            },
+            "status": {
+              "self": "https://example.atlassian.net/rest/api/3/status/10002",
+              "description": "",
+              "iconUrl": "https://example.atlassian.net/",
+              "name": "Terminé(e)",
+              "id": "10002",
+              "statusCategory": {
+                "self": "https://example.atlassian.net/rest/api/3/statuscategory/3",
+                "id": 3,
+                "key": "done",
+                "colorName": "green",
+                "name": "Terminé"
+              }
+            },
+            "labels": [
+              "breaking-change"
+            ]
+          }
+        },
+        {
+          "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+          "id": "66404",
+          "self": "https://example.atlassian.net/rest/api/3/issue/66404",
+          "key": "ORB-5",
+          "fields": {
+            "customfield_10016": 8,
+            "summary": "Dark mode for the settings screens",
+            "issuetype": {
+              "self": "https://example.atlassian.net/rest/api/3/issuetype/10022",
+              "id": "10022",
+              "description": "Une fonctionnalité exprimée sous la forme d'un objectif utilisateur.",
+              "iconUrl": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+              "name": "Story",
+              "subtask": false,
+              "avatarId": 10315,
+              "hierarchyLevel": 0
+            },
+            "components": [
+              {
+                "self": "https://example.atlassian.net/rest/api/3/component/10103",
+                "id": "10103",
+                "name": "Settings"
+              }
+            ],
+            "description": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Apply the dark theme tokens to all settings screens, including the account and privacy pages."
+                    }
+                  ]
+                }
+              ]
+            },
+            "customfield_10031": 8,
+            "priority": {
+              "self": "https://example.atlassian.net/rest/api/3/priority/3",
+              "iconUrl": "https://example.atlassian.net/images/icons/priorities/medium_new.svg",
+              "name": "Medium",
+              "id": "3"
+            },
+            "status": {
+              "self": "https://example.atlassian.net/rest/api/3/status/3",
+              "description": "Ce ticket est en cours de traitement par la personne assignée.",
+              "iconUrl": "https://example.atlassian.net/images/icons/statuses/inprogress.png",
+              "name": "En cours",
+              "id": "3",
+              "statusCategory": {
+                "self": "https://example.atlassian.net/rest/api/3/statuscategory/4",
+                "id": 4,
+                "key": "indeterminate",
+                "colorName": "yellow",
+                "name": "En cours"
+              }
+            },
+            "labels": []
+          }
+        },
+        {
+          "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+          "id": "66405",
+          "self": "https://example.atlassian.net/rest/api/3/issue/66405",
+          "key": "ORB-6",
+          "fields": {
+            "customfield_10016": 2,
+            "summary": "Seasonal promo banner on the home screen",
+            "issuetype": {
+              "self": "https://example.atlassian.net/rest/api/3/issuetype/10022",
+              "id": "10022",
+              "description": "Une fonctionnalité exprimée sous la forme d'un objectif utilisateur.",
+              "iconUrl": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+              "name": "Story",
+              "subtask": false,
+              "avatarId": 10315,
+              "hierarchyLevel": 0
+            },
+            "components": [
+              {
+                "self": "https://example.atlassian.net/rest/api/3/component/10104",
+                "id": "10104",
+                "name": "Onboarding"
+              }
+            ],
+            "description": null,
+            "customfield_10031": 2,
+            "priority": {
+              "self": "https://example.atlassian.net/rest/api/3/priority/4",
+              "iconUrl": "https://example.atlassian.net/images/icons/priorities/low.svg",
+              "name": "Low",
+              "id": "4"
+            },
+            "status": {
+              "self": "https://example.atlassian.net/rest/api/3/status/10002",
+              "description": "",
+              "iconUrl": "https://example.atlassian.net/",
+              "name": "Terminé(e)",
+              "id": "10002",
+              "statusCategory": {
+                "self": "https://example.atlassian.net/rest/api/3/statuscategory/3",
+                "id": 3,
+                "key": "done",
+                "colorName": "green",
+                "name": "Terminé"
+              }
+            },
+            "labels": []
+          }
+        },
+        {
+          "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+          "id": "66406",
+          "self": "https://example.atlassian.net/rest/api/3/issue/66406",
+          "key": "ORB-7",
+          "fields": {
+            "customfield_10016": 1,
+            "summary": "Clean up the image cache on low storage",
+            "issuetype": {
+              "self": "https://example.atlassian.net/rest/api/3/issuetype/10002",
+              "id": "10002",
+              "description": "Une tâche distincte.",
+              "iconUrl": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+              "name": "Tâche",
+              "subtask": false,
+              "avatarId": 10318,
+              "hierarchyLevel": 0
+            },
+            "components": [
+              {
+                "self": "https://example.atlassian.net/rest/api/3/component/10105",
+                "id": "10105",
+                "name": "Performance"
+              }
+            ],
+            "description": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "tbd"
+                    }
+                  ]
+                }
+              ]
+            },
+            "priority": {
+              "self": "https://example.atlassian.net/rest/api/3/priority/4",
+              "iconUrl": "https://example.atlassian.net/images/icons/priorities/low.svg",
+              "name": "Low",
+              "id": "4"
+            },
+            "status": {
+              "self": "https://example.atlassian.net/rest/api/3/status/10002",
+              "description": "",
+              "iconUrl": "https://example.atlassian.net/",
+              "name": "Terminé(e)",
+              "id": "10002",
+              "statusCategory": {
+                "self": "https://example.atlassian.net/rest/api/3/statuscategory/3",
+                "id": 3,
+                "key": "done",
+                "colorName": "green",
+                "name": "Terminé"
+              }
+            },
+            "labels": []
+          }
+        },
+        {
+          "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+          "id": "66407",
+          "self": "https://example.atlassian.net/rest/api/3/issue/66407",
+          "key": "ORB-8",
+          "fields": {
+            "customfield_10016": null,
+            "summary": "Referral code field during sign up",
+            "issuetype": {
+              "self": "https://example.atlassian.net/rest/api/3/issuetype/10022",
+              "id": "10022",
+              "description": "Une fonctionnalité exprimée sous la forme d'un objectif utilisateur.",
+              "iconUrl": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+              "name": "Story",
+              "subtask": false,
+              "avatarId": 10315,
+              "hierarchyLevel": 0
+            },
+            "components": [
+              {
+                "self": "https://example.atlassian.net/rest/api/3/component/10104",
+                "id": "10104",
+                "name": "Onboarding"
+              }
+            ],
+            "description": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "New users can enter a referral code on the last sign up step. Invalid codes show an inline error."
+                    }
+                  ]
+                }
+              ]
+            },
+            "customfield_10031": null,
+            "priority": {
+              "self": "https://example.atlassian.net/rest/api/3/priority/3",
+              "iconUrl": "https://example.atlassian.net/images/icons/priorities/medium_new.svg",
+              "name": "Medium",
+              "id": "3"
+            },
+            "status": {
+              "self": "https://example.atlassian.net/rest/api/3/status/10002",
+              "description": "",
+              "iconUrl": "https://example.atlassian.net/",
+              "name": "Terminé(e)",
+              "id": "10002",
+              "statusCategory": {
+                "self": "https://example.atlassian.net/rest/api/3/statuscategory/3",
+                "id": 3,
+                "key": "done",
+                "colorName": "green",
+                "name": "Terminé"
+              }
+            },
+            "labels": []
+          }
+        },
+        {
+          "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+          "id": "66408",
+          "self": "https://example.atlassian.net/rest/api/3/issue/66408",
+          "key": "ORB-9",
+          "fields": {
+            "customfield_10016": null,
+            "summary": "Home screen widget showing the next delivery",
+            "issuetype": {
+              "self": "https://example.atlassian.net/rest/api/3/issuetype/10022",
+              "id": "10022",
+              "description": "Une fonctionnalité exprimée sous la forme d'un objectif utilisateur.",
+              "iconUrl": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+              "name": "Story",
+              "subtask": false,
+              "avatarId": 10315,
+              "hierarchyLevel": 0
+            },
+            "components": [
+              {
+                "self": "https://example.atlassian.net/rest/api/3/component/10101",
+                "id": "10101",
+                "name": "Notifications"
+              }
+            ],
+            "description": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A small widget shows the next delivery date and its status. Tapping it opens the order page."
+                    }
+                  ]
+                }
+              ]
+            },
+            "customfield_10031": null,
+            "priority": {
+              "self": "https://example.atlassian.net/rest/api/3/priority/3",
+              "iconUrl": "https://example.atlassian.net/images/icons/priorities/medium_new.svg",
+              "name": "Medium",
+              "id": "3"
+            },
+            "status": {
+              "self": "https://example.atlassian.net/rest/api/3/status/10002",
+              "description": "",
+              "iconUrl": "https://example.atlassian.net/",
+              "name": "Terminé(e)",
+              "id": "10002",
+              "statusCategory": {
+                "self": "https://example.atlassian.net/rest/api/3/statuscategory/3",
+                "id": 3,
+                "key": "done",
+                "colorName": "green",
+                "name": "Terminé"
+              }
+            },
+            "labels": []
+          }
+        },
+        {
+          "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+          "id": "66409",
+          "self": "https://example.atlassian.net/rest/api/3/issue/66409",
+          "key": "ORB-10",
+          "fields": {
+            "customfield_10016": 5,
+            "summary": "Pay with saved cards in one tap",
+            "issuetype": {
+              "self": "https://example.atlassian.net/rest/api/3/issuetype/10022",
+              "id": "10022",
+              "description": "Une fonctionnalité exprimée sous la forme d'un objectif utilisateur.",
+              "iconUrl": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+              "name": "Story",
+              "subtask": false,
+              "avatarId": 10315,
+              "hierarchyLevel": 0
+            },
+            "components": [
+              {
+                "self": "https://example.atlassian.net/rest/api/3/component/10100",
+                "id": "10100",
+                "name": "Payments"
+              }
+            ],
+            "description": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Users with a saved card can pay from the cart in one tap, with a confirmation sheet."
+                    }
+                  ]
+                }
+              ]
+            },
+            "customfield_10031": 5,
+            "priority": {
+              "self": "https://example.atlassian.net/rest/api/3/priority/2",
+              "iconUrl": "https://example.atlassian.net/images/icons/priorities/high_new.svg",
+              "name": "High",
+              "id": "2"
+            },
+            "status": {
+              "self": "https://example.atlassian.net/rest/api/3/status/10002",
+              "description": "",
+              "iconUrl": "https://example.atlassian.net/",
+              "name": "Terminé(e)",
+              "id": "10002",
+              "statusCategory": {
+                "self": "https://example.atlassian.net/rest/api/3/statuscategory/3",
+                "id": 3,
+                "key": "done",
+                "colorName": "green",
+                "name": "Terminé"
+              }
+            },
+            "labels": []
+          }
+        },
+        {
+          "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+          "id": "66410",
+          "self": "https://example.atlassian.net/rest/api/3/issue/66410",
+          "key": "ORB-11",
+          "fields": {
+            "customfield_10016": 3,
+            "summary": "Reduce cold start time by deferring analytics init",
+            "issuetype": {
+              "self": "https://example.atlassian.net/rest/api/3/issuetype/10002",
+              "id": "10002",
+              "description": "Une tâche distincte.",
+              "iconUrl": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+              "name": "Tâche",
+              "subtask": false,
+              "avatarId": 10318,
+              "hierarchyLevel": 0
+            },
+            "components": [
+              {
+                "self": "https://example.atlassian.net/rest/api/3/component/10105",
+                "id": "10105",
+                "name": "Performance"
+              }
+            ],
+            "description": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Analytics now initialises after the first screen is drawn instead of at launch."
+                    }
+                  ]
+                }
+              ]
+            },
+            "priority": {
+              "self": "https://example.atlassian.net/rest/api/3/priority/3",
+              "iconUrl": "https://example.atlassian.net/images/icons/priorities/medium_new.svg",
+              "name": "Medium",
+              "id": "3"
+            },
+            "status": {
+              "self": "https://example.atlassian.net/rest/api/3/status/10002",
+              "description": "",
+              "iconUrl": "https://example.atlassian.net/",
+              "name": "Terminé(e)",
+              "id": "10002",
+              "statusCategory": {
+                "self": "https://example.atlassian.net/rest/api/3/statuscategory/3",
+                "id": 3,
+                "key": "done",
+                "colorName": "green",
+                "name": "Terminé"
+              }
+            },
+            "labels": []
+          }
+        },
+        {
+          "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+          "id": "66411",
+          "self": "https://example.atlassian.net/rest/api/3/issue/66411",
+          "key": "ORB-12",
+          "fields": {
+            "customfield_10016": 2,
+            "summary": "Let users skip the onboarding tour",
+            "issuetype": {
+              "self": "https://example.atlassian.net/rest/api/3/issuetype/10022",
+              "id": "10022",
+              "description": "Une fonctionnalité exprimée sous la forme d'un objectif utilisateur.",
+              "iconUrl": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+              "name": "Story",
+              "subtask": false,
+              "avatarId": 10315,
+              "hierarchyLevel": 0
+            },
+            "components": [
+              {
+                "self": "https://example.atlassian.net/rest/api/3/component/10104",
+                "id": "10104",
+                "name": "Onboarding"
+              }
+            ],
+            "description": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A skip link is shown on every onboarding slide. Skipping marks the tour as seen."
+                    }
+                  ]
+                }
+              ]
+            },
+            "customfield_10031": 2,
+            "priority": {
+              "self": "https://example.atlassian.net/rest/api/3/priority/4",
+              "iconUrl": "https://example.atlassian.net/images/icons/priorities/low.svg",
+              "name": "Low",
+              "id": "4"
+            },
+            "status": {
+              "self": "https://example.atlassian.net/rest/api/3/status/10002",
+              "description": "",
+              "iconUrl": "https://example.atlassian.net/",
+              "name": "Terminé(e)",
+              "id": "10002",
+              "statusCategory": {
+                "self": "https://example.atlassian.net/rest/api/3/statuscategory/3",
+                "id": 3,
+                "key": "done",
+                "colorName": "green",
+                "name": "Terminé"
+              }
+            },
+            "labels": []
+          }
+        },
+        {
+          "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+          "id": "66412",
+          "self": "https://example.atlassian.net/rest/api/3/issue/66412",
+          "key": "ORB-13",
+          "fields": {
+            "customfield_10016": null,
+            "summary": "Receipt email shows the wrong currency symbol for CHF",
+            "issuetype": {
+              "self": "https://example.atlassian.net/rest/api/3/issuetype/10005",
+              "id": "10005",
+              "description": "Un problème ou une erreur.",
+              "iconUrl": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10303?size=medium",
+              "name": "Bug",
+              "subtask": false,
+              "avatarId": 10303,
+              "hierarchyLevel": 0
+            },
+            "components": [
+              {
+                "self": "https://example.atlassian.net/rest/api/3/component/10100",
+                "id": "10100",
+                "name": "Payments"
+              }
+            ],
+            "description": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Receipts for CHF orders used the euro symbol. The currency formatter now uses the order locale."
+                    }
+                  ]
+                }
+              ]
+            },
+            "priority": {
+              "self": "https://example.atlassian.net/rest/api/3/priority/3",
+              "iconUrl": "https://example.atlassian.net/images/icons/priorities/medium_new.svg",
+              "name": "Medium",
+              "id": "3"
+            },
+            "status": {
+              "self": "https://example.atlassian.net/rest/api/3/status/10002",
+              "description": "",
+              "iconUrl": "https://example.atlassian.net/",
+              "name": "Terminé(e)",
+              "id": "10002",
+              "statusCategory": {
+                "self": "https://example.atlassian.net/rest/api/3/statuscategory/3",
+                "id": 3,
+                "key": "done",
+                "colorName": "green",
+                "name": "Terminé"
+              }
+            },
+            "labels": []
+          }
+        },
+        {
+          "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+          "id": "66413",
+          "self": "https://example.atlassian.net/rest/api/3/issue/66413",
+          "key": "ORB-14",
+          "fields": {
+            "customfield_10016": null,
+            "summary": "Session expires too early after changing the password",
+            "issuetype": {
+              "self": "https://example.atlassian.net/rest/api/3/issuetype/10005",
+              "id": "10005",
+              "description": "Un problème ou une erreur.",
+              "iconUrl": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10303?size=medium",
+              "name": "Bug",
+              "subtask": false,
+              "avatarId": 10303,
+              "hierarchyLevel": 0
+            },
+            "components": [
+              {
+                "self": "https://example.atlassian.net/rest/api/3/component/10102",
+                "id": "10102",
+                "name": "Authentication"
+              }
+            ],
+            "description": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "After a password change the refresh token was revoked twice. Only the old token is now revoked."
+                    }
+                  ]
+                }
+              ]
+            },
+            "priority": {
+              "self": "https://example.atlassian.net/rest/api/3/priority/2",
+              "iconUrl": "https://example.atlassian.net/images/icons/priorities/high_new.svg",
+              "name": "High",
+              "id": "2"
+            },
+            "status": {
+              "self": "https://example.atlassian.net/rest/api/3/status/10002",
+              "description": "",
+              "iconUrl": "https://example.atlassian.net/",
+              "name": "Terminé(e)",
+              "id": "10002",
+              "statusCategory": {
+                "self": "https://example.atlassian.net/rest/api/3/statuscategory/3",
+                "id": 3,
+                "key": "done",
+                "colorName": "green",
+                "name": "Terminé"
+              }
+            },
+            "labels": []
+          }
+        },
+        {
+          "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+          "id": "66414",
+          "self": "https://example.atlassian.net/rest/api/3/issue/66414",
+          "key": "ORB-15",
+          "fields": {
+            "customfield_10016": 2,
+            "summary": "Add screen reader labels to settings toggles",
+            "issuetype": {
+              "self": "https://example.atlassian.net/rest/api/3/issuetype/10002",
+              "id": "10002",
+              "description": "Une tâche distincte.",
+              "iconUrl": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+              "name": "Tâche",
+              "subtask": false,
+              "avatarId": 10318,
+              "hierarchyLevel": 0
+            },
+            "components": [
+              {
+                "self": "https://example.atlassian.net/rest/api/3/component/10103",
+                "id": "10103",
+                "name": "Settings"
+              }
+            ],
+            "description": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Every toggle in settings now has an accessible label and state announcement."
+                    }
+                  ]
+                }
+              ]
+            },
+            "priority": {
+              "self": "https://example.atlassian.net/rest/api/3/priority/3",
+              "iconUrl": "https://example.atlassian.net/images/icons/priorities/medium_new.svg",
+              "name": "Medium",
+              "id": "3"
+            },
+            "status": {
+              "self": "https://example.atlassian.net/rest/api/3/status/10002",
+              "description": "",
+              "iconUrl": "https://example.atlassian.net/",
+              "name": "Terminé(e)",
+              "id": "10002",
+              "statusCategory": {
+                "self": "https://example.atlassian.net/rest/api/3/statuscategory/3",
+                "id": 3,
+                "key": "done",
+                "colorName": "green",
+                "name": "Terminé"
+              }
+            },
+            "labels": []
+          }
+        }
+      ],
+      "isLast": true
+    },
+    "2.5.0": {
+      "issues": [
+        {
+          "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+          "id": "66415",
+          "self": "https://example.atlassian.net/rest/api/3/issue/66415",
+          "key": "ORB-16",
+          "fields": {
+            "customfield_10016": 5,
+            "summary": "Split a payment between two saved cards",
+            "issuetype": {
+              "self": "https://example.atlassian.net/rest/api/3/issuetype/10022",
+              "id": "10022",
+              "description": "Une fonctionnalité exprimée sous la forme d'un objectif utilisateur.",
+              "iconUrl": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+              "name": "Story",
+              "subtask": false,
+              "avatarId": 10315,
+              "hierarchyLevel": 0
+            },
+            "components": [
+              {
+                "self": "https://example.atlassian.net/rest/api/3/component/10100",
+                "id": "10100",
+                "name": "Payments"
+              }
+            ],
+            "description": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Users can split the cart total between two saved cards on the payment sheet."
+                    }
+                  ]
+                }
+              ]
+            },
+            "customfield_10031": 5,
+            "priority": {
+              "self": "https://example.atlassian.net/rest/api/3/priority/2",
+              "iconUrl": "https://example.atlassian.net/images/icons/priorities/high_new.svg",
+              "name": "High",
+              "id": "2"
+            },
+            "status": {
+              "self": "https://example.atlassian.net/rest/api/3/status/10002",
+              "description": "",
+              "iconUrl": "https://example.atlassian.net/",
+              "name": "Terminé(e)",
+              "id": "10002",
+              "statusCategory": {
+                "self": "https://example.atlassian.net/rest/api/3/statuscategory/3",
+                "id": 3,
+                "key": "done",
+                "colorName": "green",
+                "name": "Terminé"
+              }
+            },
+            "labels": []
+          }
+        },
+        {
+          "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+          "id": "66416",
+          "self": "https://example.atlassian.net/rest/api/3/issue/66416",
+          "key": "ORB-17",
+          "fields": {
+            "customfield_10016": 5,
+            "summary": "Optional two step verification with an authenticator app",
+            "issuetype": {
+              "self": "https://example.atlassian.net/rest/api/3/issuetype/10022",
+              "id": "10022",
+              "description": "Une fonctionnalité exprimée sous la forme d'un objectif utilisateur.",
+              "iconUrl": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+              "name": "Story",
+              "subtask": false,
+              "avatarId": 10315,
+              "hierarchyLevel": 0
+            },
+            "components": [
+              {
+                "self": "https://example.atlassian.net/rest/api/3/component/10102",
+                "id": "10102",
+                "name": "Authentication"
+              }
+            ],
+            "description": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Users can turn on two step verification in security settings using any TOTP app."
+                    }
+                  ]
+                }
+              ]
+            },
+            "customfield_10031": 5,
+            "priority": {
+              "self": "https://example.atlassian.net/rest/api/3/priority/2",
+              "iconUrl": "https://example.atlassian.net/images/icons/priorities/high_new.svg",
+              "name": "High",
+              "id": "2"
+            },
+            "status": {
+              "self": "https://example.atlassian.net/rest/api/3/status/10002",
+              "description": "",
+              "iconUrl": "https://example.atlassian.net/",
+              "name": "Terminé(e)",
+              "id": "10002",
+              "statusCategory": {
+                "self": "https://example.atlassian.net/rest/api/3/statuscategory/3",
+                "id": 3,
+                "key": "done",
+                "colorName": "green",
+                "name": "Terminé"
+              }
+            },
+            "labels": []
+          }
+        },
+        {
+          "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+          "id": "66417",
+          "self": "https://example.atlassian.net/rest/api/3/issue/66417",
+          "key": "ORB-18",
+          "fields": {
+            "customfield_10016": 3,
+            "summary": "Shorter access token lifetime",
+            "issuetype": {
+              "self": "https://example.atlassian.net/rest/api/3/issuetype/10022",
+              "id": "10022",
+              "description": "Une fonctionnalité exprimée sous la forme d'un objectif utilisateur.",
+              "iconUrl": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+              "name": "Story",
+              "subtask": false,
+              "avatarId": 10315,
+              "hierarchyLevel": 0
+            },
+            "components": [
+              {
+                "self": "https://example.atlassian.net/rest/api/3/component/10102",
+                "id": "10102",
+                "name": "Authentication"
+              }
+            ],
+            "description": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Access tokens now expire after 15 minutes instead of 60."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Migration: clients must refresh tokens using the existing refresh flow. No new endpoint is needed."
+                    }
+                  ]
+                }
+              ]
+            },
+            "customfield_10031": 3,
+            "priority": {
+              "self": "https://example.atlassian.net/rest/api/3/priority/3",
+              "iconUrl": "https://example.atlassian.net/images/icons/priorities/medium_new.svg",
+              "name": "Medium",
+              "id": "3"
+            },
+            "status": {
+              "self": "https://example.atlassian.net/rest/api/3/status/10002",
+              "description": "",
+              "iconUrl": "https://example.atlassian.net/",
+              "name": "Terminé(e)",
+              "id": "10002",
+              "statusCategory": {
+                "self": "https://example.atlassian.net/rest/api/3/statuscategory/3",
+                "id": 3,
+                "key": "done",
+                "colorName": "green",
+                "name": "Terminé"
+              }
+            },
+            "labels": [
+              "breaking-change"
+            ]
+          }
+        },
+        {
+          "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+          "id": "66418",
+          "self": "https://example.atlassian.net/rest/api/3/issue/66418",
+          "key": "ORB-19",
+          "fields": {
+            "customfield_10016": 3,
+            "summary": "Weekly digest notification",
+            "issuetype": {
+              "self": "https://example.atlassian.net/rest/api/3/issuetype/10022",
+              "id": "10022",
+              "description": "Une fonctionnalité exprimée sous la forme d'un objectif utilisateur.",
+              "iconUrl": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+              "name": "Story",
+              "subtask": false,
+              "avatarId": 10315,
+              "hierarchyLevel": 0
+            },
+            "components": [
+              {
+                "self": "https://example.atlassian.net/rest/api/3/component/10101",
+                "id": "10101",
+                "name": "Notifications"
+              }
+            ],
+            "description": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "An opt in weekly notification summarises open orders and saved items."
+                    }
+                  ]
+                }
+              ]
+            },
+            "customfield_10031": 3,
+            "priority": {
+              "self": "https://example.atlassian.net/rest/api/3/priority/3",
+              "iconUrl": "https://example.atlassian.net/images/icons/priorities/medium_new.svg",
+              "name": "Medium",
+              "id": "3"
+            },
+            "status": {
+              "self": "https://example.atlassian.net/rest/api/3/status/10002",
+              "description": "",
+              "iconUrl": "https://example.atlassian.net/",
+              "name": "Terminé(e)",
+              "id": "10002",
+              "statusCategory": {
+                "self": "https://example.atlassian.net/rest/api/3/statuscategory/3",
+                "id": 3,
+                "key": "done",
+                "colorName": "green",
+                "name": "Terminé"
+              }
+            },
+            "labels": []
+          }
+        },
+        {
+          "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+          "id": "66419",
+          "self": "https://example.atlassian.net/rest/api/3/issue/66419",
+          "key": "ORB-20",
+          "fields": {
+            "customfield_10016": 2,
+            "summary": "Quiet hours for push notifications",
+            "issuetype": {
+              "self": "https://example.atlassian.net/rest/api/3/issuetype/10022",
+              "id": "10022",
+              "description": "Une fonctionnalité exprimée sous la forme d'un objectif utilisateur.",
+              "iconUrl": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+              "name": "Story",
+              "subtask": false,
+              "avatarId": 10315,
+              "hierarchyLevel": 0
+            },
+            "components": [
+              {
+                "self": "https://example.atlassian.net/rest/api/3/component/10101",
+                "id": "10101",
+                "name": "Notifications"
+              }
+            ],
+            "description": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Users can pick a time range during which pushes are held and delivered afterwards."
+                    }
+                  ]
+                }
+              ]
+            },
+            "customfield_10031": 2,
+            "priority": {
+              "self": "https://example.atlassian.net/rest/api/3/priority/4",
+              "iconUrl": "https://example.atlassian.net/images/icons/priorities/low.svg",
+              "name": "Low",
+              "id": "4"
+            },
+            "status": {
+              "self": "https://example.atlassian.net/rest/api/3/status/10002",
+              "description": "",
+              "iconUrl": "https://example.atlassian.net/",
+              "name": "Terminé(e)",
+              "id": "10002",
+              "statusCategory": {
+                "self": "https://example.atlassian.net/rest/api/3/statuscategory/3",
+                "id": 3,
+                "key": "done",
+                "colorName": "green",
+                "name": "Terminé"
+              }
+            },
+            "labels": []
+          }
+        },
+        {
+          "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+          "id": "66420",
+          "self": "https://example.atlassian.net/rest/api/3/issue/66420",
+          "key": "ORB-21",
+          "fields": {
+            "customfield_10016": 3,
+            "summary": "Smoother scrolling in the order history list",
+            "issuetype": {
+              "self": "https://example.atlassian.net/rest/api/3/issuetype/10002",
+              "id": "10002",
+              "description": "Une tâche distincte.",
+              "iconUrl": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+              "name": "Tâche",
+              "subtask": false,
+              "avatarId": 10318,
+              "hierarchyLevel": 0
+            },
+            "components": [
+              {
+                "self": "https://example.atlassian.net/rest/api/3/component/10105",
+                "id": "10105",
+                "name": "Performance"
+              }
+            ],
+            "description": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "The order history list now recycles rows and loads images lazily."
+                    }
+                  ]
+                }
+              ]
+            },
+            "priority": {
+              "self": "https://example.atlassian.net/rest/api/3/priority/3",
+              "iconUrl": "https://example.atlassian.net/images/icons/priorities/medium_new.svg",
+              "name": "Medium",
+              "id": "3"
+            },
+            "status": {
+              "self": "https://example.atlassian.net/rest/api/3/status/10002",
+              "description": "",
+              "iconUrl": "https://example.atlassian.net/",
+              "name": "Terminé(e)",
+              "id": "10002",
+              "statusCategory": {
+                "self": "https://example.atlassian.net/rest/api/3/statuscategory/3",
+                "id": 3,
+                "key": "done",
+                "colorName": "green",
+                "name": "Terminé"
+              }
+            },
+            "labels": []
+          }
+        },
+        {
+          "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+          "id": "66421",
+          "self": "https://example.atlassian.net/rest/api/3/issue/66421",
+          "key": "ORB-22",
+          "fields": {
+            "customfield_10016": 2,
+            "summary": "Choose the app language independently of the phone",
+            "issuetype": {
+              "self": "https://example.atlassian.net/rest/api/3/issuetype/10022",
+              "id": "10022",
+              "description": "Une fonctionnalité exprimée sous la forme d'un objectif utilisateur.",
+              "iconUrl": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+              "name": "Story",
+              "subtask": false,
+              "avatarId": 10315,
+              "hierarchyLevel": 0
+            },
+            "components": [
+              {
+                "self": "https://example.atlassian.net/rest/api/3/component/10103",
+                "id": "10103",
+                "name": "Settings"
+              }
+            ],
+            "description": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A language picker in settings overrides the system language for the app only."
+                    }
+                  ]
+                }
+              ]
+            },
+            "customfield_10031": 2,
+            "priority": {
+              "self": "https://example.atlassian.net/rest/api/3/priority/3",
+              "iconUrl": "https://example.atlassian.net/images/icons/priorities/medium_new.svg",
+              "name": "Medium",
+              "id": "3"
+            },
+            "status": {
+              "self": "https://example.atlassian.net/rest/api/3/status/10002",
+              "description": "",
+              "iconUrl": "https://example.atlassian.net/",
+              "name": "Terminé(e)",
+              "id": "10002",
+              "statusCategory": {
+                "self": "https://example.atlassian.net/rest/api/3/statuscategory/3",
+                "id": 3,
+                "key": "done",
+                "colorName": "green",
+                "name": "Terminé"
+              }
+            },
+            "labels": []
+          }
+        },
+        {
+          "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+          "id": "66422",
+          "self": "https://example.atlassian.net/rest/api/3/issue/66422",
+          "key": "ORB-23",
+          "fields": {
+            "customfield_10016": 2,
+            "summary": "Personalised welcome screen after sign up",
+            "issuetype": {
+              "self": "https://example.atlassian.net/rest/api/3/issuetype/10022",
+              "id": "10022",
+              "description": "Une fonctionnalité exprimée sous la forme d'un objectif utilisateur.",
+              "iconUrl": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+              "name": "Story",
+              "subtask": false,
+              "avatarId": 10315,
+              "hierarchyLevel": 0
+            },
+            "components": [
+              {
+                "self": "https://example.atlassian.net/rest/api/3/component/10104",
+                "id": "10104",
+                "name": "Onboarding"
+              }
+            ],
+            "description": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "The first screen after sign up greets the user by first name and suggests three next steps."
+                    }
+                  ]
+                }
+              ]
+            },
+            "customfield_10031": 2,
+            "priority": {
+              "self": "https://example.atlassian.net/rest/api/3/priority/4",
+              "iconUrl": "https://example.atlassian.net/images/icons/priorities/low.svg",
+              "name": "Low",
+              "id": "4"
+            },
+            "status": {
+              "self": "https://example.atlassian.net/rest/api/3/status/10002",
+              "description": "",
+              "iconUrl": "https://example.atlassian.net/",
+              "name": "Terminé(e)",
+              "id": "10002",
+              "statusCategory": {
+                "self": "https://example.atlassian.net/rest/api/3/statuscategory/3",
+                "id": 3,
+                "key": "done",
+                "colorName": "green",
+                "name": "Terminé"
+              }
+            },
+            "labels": []
+          }
+        },
+        {
+          "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+          "id": "66423",
+          "self": "https://example.atlassian.net/rest/api/3/issue/66423",
+          "key": "ORB-24",
+          "fields": {
+            "customfield_10016": null,
+            "summary": "Delivery reminders ignore daylight saving time",
+            "issuetype": {
+              "self": "https://example.atlassian.net/rest/api/3/issuetype/10005",
+              "id": "10005",
+              "description": "Un problème ou une erreur.",
+              "iconUrl": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10303?size=medium",
+              "name": "Bug",
+              "subtask": false,
+              "avatarId": 10303,
+              "hierarchyLevel": 0
+            },
+            "components": [
+              {
+                "self": "https://example.atlassian.net/rest/api/3/component/10101",
+                "id": "10101",
+                "name": "Notifications"
+              }
+            ],
+            "description": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Reminders were sent one hour late after the clock change. Times are now stored in UTC."
+                    }
+                  ]
+                }
+              ]
+            },
+            "priority": {
+              "self": "https://example.atlassian.net/rest/api/3/priority/3",
+              "iconUrl": "https://example.atlassian.net/images/icons/priorities/medium_new.svg",
+              "name": "Medium",
+              "id": "3"
+            },
+            "status": {
+              "self": "https://example.atlassian.net/rest/api/3/status/10002",
+              "description": "",
+              "iconUrl": "https://example.atlassian.net/",
+              "name": "Terminé(e)",
+              "id": "10002",
+              "statusCategory": {
+                "self": "https://example.atlassian.net/rest/api/3/statuscategory/3",
+                "id": 3,
+                "key": "done",
+                "colorName": "green",
+                "name": "Terminé"
+              }
+            },
+            "labels": []
+          }
+        },
+        {
+          "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+          "id": "66424",
+          "self": "https://example.atlassian.net/rest/api/3/issue/66424",
+          "key": "ORB-25",
+          "fields": {
+            "customfield_10016": null,
+            "summary": "Crash when rotating the device on the payment sheet",
+            "issuetype": {
+              "self": "https://example.atlassian.net/rest/api/3/issuetype/10005",
+              "id": "10005",
+              "description": "Un problème ou une erreur.",
+              "iconUrl": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10303?size=medium",
+              "name": "Bug",
+              "subtask": false,
+              "avatarId": 10303,
+              "hierarchyLevel": 0
+            },
+            "components": [
+              {
+                "self": "https://example.atlassian.net/rest/api/3/component/10100",
+                "id": "10100",
+                "name": "Payments"
+              }
+            ],
+            "description": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "The payment sheet lost its state on rotation. State is now saved and restored."
+                    }
+                  ]
+                }
+              ]
+            },
+            "priority": {
+              "self": "https://example.atlassian.net/rest/api/3/priority/2",
+              "iconUrl": "https://example.atlassian.net/images/icons/priorities/high_new.svg",
+              "name": "High",
+              "id": "2"
+            },
+            "status": {
+              "self": "https://example.atlassian.net/rest/api/3/status/10002",
+              "description": "",
+              "iconUrl": "https://example.atlassian.net/",
+              "name": "Terminé(e)",
+              "id": "10002",
+              "statusCategory": {
+                "self": "https://example.atlassian.net/rest/api/3/statuscategory/3",
+                "id": 3,
+                "key": "done",
+                "colorName": "green",
+                "name": "Terminé"
+              }
+            },
+            "labels": []
+          }
+        }
+      ],
+      "isLast": true
+    }
+  }
+}

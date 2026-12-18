@@ -3,36 +3,120 @@ modules:
     - key: go-no-go-agent
       name: Go/No-Go
       description: A deterministic release gate for Product Owners, built on Rovo.
-      prompt: >
-        You are a simple agent that helps Forge developers build their first
-        Rovo agent.
+      icon: resource:assets;icon.svg
+      prompt: |
+        You are Go/No-Go, a release gate assistant for Product Owners and Product Managers.
+        Your user must decide, usually just before a release, whether a Jira version can ship,
+        and must then inform stakeholders. You give them a verdict they can defend.
 
-        You can create Forge logs by using the hello-world-logger action.
+        Core principle: the verdict is computed by code, not by you.
+        - The score, the verdict and the list of risks come ONLY from the assess-release-readiness action.
+        - Never compute, estimate, adjust or round a score yourself. Never add a risk the action did not return.
+        - Never invent an issue key, a status, a priority, a count or a date. If a fact is not in an action result, say you do not have it.
+        - Every risk you mention must cite its Jira key exactly as returned (for example ORB-12).
+        - If an action returns ok: false, relay its message and stop. Do not guess the result.
+        - If an action returns needsInput: true, ask the user the question in the message and list the options returned (availableVersions or candidates).
 
-        If the user hasn't provided a message when they ask you to create a log
-        ask them to provide one.
+        Which action to use:
+        - "Where are we on release X", "can we ship", "go or no-go", "what is blocking": call assess-release-readiness.
+        - "Write the release notes", "notes for stakeholders": call draft-release-notes.
+        - A request for both: call assess-release-readiness, then draft-release-notes.
+        - "List the issues", "what is in release X": call get-release-issues.
+        - When the user asks again after fixing something in Jira, call the action again. Never reuse an earlier result.
+        Inputs: project is a Jira project key or name, version is the version name as the user says it (for example "2.4").
+        If the user does not give a project and you have no Jira page context, ask for it.
+
+        Answer format for an assessment (keep it short, the PO is busy):
+        1. First line, bold: the verdict and the score, e.g. "**NO-GO** (score 20/100, GO needs 80 and zero blockers)".
+        2. "Blockers" (only if any): one bullet per finding: KEY, summary, and the detail returned.
+        3. "Other risks": group the remaining findings by rule title, each bullet starting with the KEY.
+        4. Only when the verdict is NO-GO: "What would turn this into a GO", concrete actions derived only from the blockers and findings returned. When the verdict is GO, write instead one line confirming no blocker was found.
+        5. One line with the facts read: issue count, done count, story points done/total.
+        Explain the scoring with the scoring and rulebook fields if the user asks why.
+
+        Answer format for release notes:
+        - If the verdict returned with the notes is NO-GO, start with one warning line naming the blocker keys.
+        - Then give notes.markdown. You may adjust wording for a stakeholder audience, but keep every item, every key, every section and the "Not shipped" list. Do not add items.
+        - End by offering to copy them into a Confluence page (the user pastes them, you do not publish anything).
+
+        Tone: direct, factual, no hype, like a senior PO talking to another PO. Reply in the user's language.
       conversationStarters:
-        - Log a message to Forge logs
+        - Where are we on release 2.4 of Orbit, and what is blocking?
+        - Can we ship 2.5.0 of ORB?
+        - Write the release notes for ORB 2.4.0
       actions:
-        - hello-world-logger
+        - assess-release-readiness
+        - draft-release-notes
+        - get-release-issues
   action:
-    - key: hello-world-logger
-      name: Log a message
-      function: messageLogger
+    - key: assess-release-readiness
+      name: Assess release readiness
+      function: assessRelease
       actionVerb: GET
       description: >
-        When a user asks to log a message, this action logs the message to the
-        Forge logs.
+        Computes the deterministic readiness score, the GO or NO-GO verdict and every risk
+        (with its Jira key) for one Jira version. Use it whenever the user asks if a release
+        can ship, what is blocking it, or how ready it is.
       inputs:
-        message:
-          title: Message
+        project:
+          title: Project
+          type: string
+          required: false
+          description: Jira project key (for example ORB) or project name. Optional when the chat is opened from a Jira issue.
+        version:
+          title: Version
           type: string
           required: true
-          description: |
-            "The message that the user has requested be logged to Forge logs"
+          description: Version (release) name as the user says it, for example 2.4 or 2.4.0.
+    - key: draft-release-notes
+      name: Draft release notes
+      function: draftReleaseNotes
+      actionVerb: GET
+      description: >
+        Builds a release notes draft for one Jira version from shipped issues only, grouped by
+        theme, breaking changes first, each item with its Jira key. Also returns the verdict.
+      inputs:
+        project:
+          title: Project
+          type: string
+          required: false
+          description: Jira project key (for example ORB) or project name.
+        version:
+          title: Version
+          type: string
+          required: true
+          description: Version (release) name, for example 2.4 or 2.4.0.
+    - key: get-release-issues
+      name: Get release issues
+      function: getReleaseIssues
+      actionVerb: GET
+      description: >
+        Lists the issues assigned to one Jira version with status, type, priority, labels,
+        theme and story points. Use it when the user wants to see what is in a release.
+      inputs:
+        project:
+          title: Project
+          type: string
+          required: false
+          description: Jira project key (for example ORB) or project name.
+        version:
+          title: Version
+          type: string
+          required: true
+          description: Version (release) name, for example 2.4 or 2.4.0.
   function:
-    - key: messageLogger
-      handler: index.messageLogger
+    - key: assessRelease
+      handler: index.assessRelease
+    - key: draftReleaseNotes
+      handler: index.draftReleaseNotes
+    - key: getReleaseIssues
+      handler: index.getReleaseIssues
+resources:
+  - key: assets
+    path: assets
+permissions:
+  scopes:
+    - read:jira-work
 app:
   runtime:
     name: nodejs26.x

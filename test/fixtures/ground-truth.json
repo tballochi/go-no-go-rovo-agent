@@ -1,0 +1,14 @@
+{
+  "note": "Risks planted in the fictional ORB 2.4.0 release by demo/seed-in-browser.js. Version 2.5.0 has none.",
+  "2.4.0": [
+    { "key": "ORB-1", "rule": "CRITICAL_BUG_OPEN" },
+    { "key": "ORB-2", "rule": "CRITICAL_BUG_OPEN" },
+    { "key": "ORB-3", "rule": "BREAKING_CHANGE_UNDOCUMENTED" },
+    { "key": "ORB-5", "rule": "UNFINISHED_ISSUE" },
+    { "key": "ORB-6", "rule": "MISSING_DESCRIPTION" },
+    { "key": "ORB-7", "rule": "MISSING_DESCRIPTION" },
+    { "key": "ORB-8", "rule": "UNESTIMATED" },
+    { "key": "ORB-9", "rule": "UNESTIMATED" }
+  ],
+  "2.5.0": []
+}

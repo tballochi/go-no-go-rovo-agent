@@ -1,8 +1,15 @@
 {
   "name": "go-no-go-rovo-agent",
-  "version": "1.2.3",
-  "description": "a sample forge app with rovo-agent module",
-  "main": "index.js",
+  "version": "1.0.0",
+  "description": "Go/No-Go: a deterministic release gate for Product Owners, built on Rovo.",
+  "main": "src/index.js",
   "private": true,
-  "license": "MIT"
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@forge/api": "^8.6.1"
+  },
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
 }
