@@ -13,6 +13,7 @@
  */
 (async () => {
   const PROJECT_KEY = 'ORB'; // change if your demo project has another key
+  const PROJECT_NAME = 'Orbit Mobile (fictional demo data)'; // must be unique on the site
 
   // ---------------------------------------------------------------------------
   // Ground truth: the risks planted in 2.4.0. The agent must find all of them.
@@ -123,7 +124,30 @@
     content: text ? text.split('\n').map((line) => ({ type: 'paragraph', content: [{ type: 'text', text: line }] })) : [],
   });
 
-  const project = await call('GET', `/rest/api/3/project/${PROJECT_KEY}`);
+  // Project: create it if it does not exist yet (needs Jira admin rights).
+  let project;
+  try {
+    project = await call('GET', `/rest/api/3/project/${PROJECT_KEY}`);
+  } catch (e) {
+    const me = await call('GET', '/rest/api/3/myself');
+    await call('POST', '/rest/api/3/project', {
+      key: PROJECT_KEY,
+      name: PROJECT_NAME,
+      projectTypeKey: 'software',
+      projectTemplateKey: 'com.pyxis.greenhopper.jira:gh-simplified-scrum-classic',
+      leadAccountId: me.accountId,
+      assigneeType: 'UNASSIGNED',
+      description: 'Fictional demo dataset for the Go/No-Go Rovo agent. No real company data.',
+    });
+    project = await call('GET', `/rest/api/3/project/${PROJECT_KEY}`);
+  }
+
+  // Refuse to seed twice: a second run would duplicate every issue.
+  const already = await call('GET', `/rest/api/3/search/jql?jql=${encodeURIComponent(`project = "${PROJECT_KEY}"`)}&maxResults=1&fields=summary`);
+  if ((already.issues || []).length > 0) {
+    console.warn(`Project ${PROJECT_KEY} already has issues: nothing seeded. Use a new key to seed again.`);
+    return { skipped: true };
+  }
 
   // Versions (idempotent: reuse if they exist).
   const existingVersions = await call('GET', `/rest/api/3/project/${PROJECT_KEY}/versions`);
@@ -154,13 +178,23 @@
     return p.id;
   };
 
+  // Issue types: resolve ids by name pattern, so English and French sites both work.
+  const meta = await call('GET', `/rest/api/3/issue/createmeta/${PROJECT_KEY}/issuetypes`);
+  const siteTypes = meta.issueTypes || meta.values || [];
+  const TYPE_PATTERNS = { Story: /^(story|récit)$/i, 'Tâche': /^(task|tâche)$/i, Bug: /^(bug|bogue)$/i };
+  const typeId = (name) => {
+    const t = siteTypes.find((x) => TYPE_PATTERNS[name].test(x.name));
+    if (!t) throw new Error(`Issue type ${name} not found in ${PROJECT_KEY}: ${siteTypes.map((x) => x.name).join(', ')}`);
+    return t.id;
+  };
+
   const created = {};
   const log = [];
   for (const it of ISSUES) {
     const res = await call('POST', '/rest/api/3/issue', {
       fields: {
         project: { key: PROJECT_KEY },
-        issuetype: { name: it.type },
+        issuetype: { id: typeId(it.type) },
         summary: it.summary,
         description: adf(it.desc),
         priority: { id: prioId(it.prio) },
