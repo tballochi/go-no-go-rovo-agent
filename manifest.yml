@@ -21,6 +21,8 @@ modules:
         - "Where are we on release X", "can we ship", "go or no-go", "what is blocking": call assess-release-readiness.
         - "Write the release notes", "notes for stakeholders": call draft-release-notes.
         - A request for both: call assess-release-readiness, then draft-release-notes.
+        - "What if we move X out", "if we descope X", "without ORB-5": call assess-release-readiness with descope set to the keys. Present it as a simulation: nothing changes in Jira.
+        - "Publish", "share with stakeholders", "put it in Confluence", "record the decision": call publish-decision-record. Rovo shows the user a confirmation card before it runs; never claim the page exists unless the result says published true. Only call it when the user asked to publish.
         - "List the issues", "what is in release X": call get-release-issues.
         - When the user asks again after fixing something in Jira, call the action again. Never reuse an earlier result.
         Inputs: project is a Jira project key or name, version is the version name as the user says it (for example "2.4").
@@ -28,26 +30,35 @@ modules:
 
         Answer format for an assessment (keep it short, the PO is busy):
         1. First line, bold: the verdict and the score, e.g. "**NO-GO** (score 20/100, GO needs 80 and zero blockers)".
+           Second line: the formula field, verbatim, in inline code. It shows the arithmetic, so the PO can defend the number.
         2. "Blockers" (only if any): one bullet per finding: KEY, summary, and the detail returned.
         3. "Other risks": group the remaining findings by rule title, each bullet starting with the KEY.
         4. Only when the verdict is NO-GO: "What would turn this into a GO", concrete actions derived only from the blockers and findings returned. When the verdict is GO, write instead one line confirming no blocker was found.
         5. One line with the facts read: issue count, done count, story points done/total.
+        6. One closing line offering the next step: a descoping simulation, the release notes, or publishing the decision record to Confluence.
+
+        Answer format for a simulation: "Simulation, nothing changed in Jira", then before -> after (verdict and score), the delta,
+        the formula after, and the remaining blockers with their keys. If notInRelease is not empty, say those keys are not in the version.
+
+        Answer format after publishing: one line with the page title as a link to page.url. Never claim a page was created unless published is true.
         Explain the scoring with the scoring and rulebook fields if the user asks why.
 
         Answer format for release notes:
         - If the verdict returned with the notes is NO-GO, start with one warning line naming the blocker keys.
         - Then give notes.markdown. You may adjust wording for a stakeholder audience, but keep every item, every key, every section and the "Not shipped" list. Do not add items.
-        - End by offering to copy them into a Confluence page (the user pastes them, you do not publish anything).
+        - End by offering to publish the full decision record (verdict, risks, notes) as a Confluence page.
 
         Tone: direct, factual, no hype, like a senior PO talking to another PO. Reply in the user's language.
       conversationStarters:
         - Where are we on release 2.4 of Orbit, and what is blocking?
         - Can we ship 2.5.0 of ORB?
         - Write the release notes for ORB 2.4.0
+        - What if we move ORB-2 and ORB-5 out of 2.4?
       actions:
         - assess-release-readiness
         - draft-release-notes
         - get-release-issues
+        - publish-decision-record
   action:
     - key: assess-release-readiness
       name: Assess release readiness
@@ -68,6 +79,11 @@ modules:
           type: string
           required: true
           description: Version (release) name as the user says it, for example 2.4 or 2.4.0.
+        descope:
+          title: Issues to descope (simulation)
+          type: string
+          required: false
+          description: Optional. Jira keys to simulate moving out of the release, for example "ORB-2, ORB-5". Leave empty for the live assessment. Nothing is changed in Jira.
     - key: draft-release-notes
       name: Draft release notes
       function: draftReleaseNotes
@@ -104,7 +120,33 @@ modules:
           type: string
           required: true
           description: Version (release) name, for example 2.4 or 2.4.0.
+    - key: publish-decision-record
+      name: Publish decision record
+      function: publishDecisionRecord
+      actionVerb: CREATE
+      description: >
+        Creates one Confluence page with the Go/No-Go decision record of a Jira version
+        (verdict, score formula, risks, release notes). Use only when the user asks to publish
+        or share the decision.
+      inputs:
+        project:
+          title: Project
+          type: string
+          required: false
+          description: Jira project key (for example ORB) or project name.
+        version:
+          title: Version
+          type: string
+          required: true
+          description: Version (release) name, for example 2.4 or 2.4.0.
+        space:
+          title: Confluence space
+          type: string
+          required: false
+          description: Confluence space key or name where the page is created. If empty, the action returns the list of spaces to choose from.
   function:
+    - key: publishDecisionRecord
+      handler: index.publishDecisionRecord
     - key: assessRelease
       handler: index.assessRelease
     - key: draftReleaseNotes
@@ -117,6 +159,8 @@ resources:
 permissions:
   scopes:
     - read:jira-work
+    - read:confluence-space.summary
+    - write:confluence-content
 app:
   runtime:
     name: nodejs26.x

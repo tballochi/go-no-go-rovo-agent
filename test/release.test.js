@@ -123,3 +123,94 @@ test('matchVersion: "2.4", "v2.4.0" and "2.4.0" resolve; "2.40" does not match "
   assert.equal(matchVersion(versions, '2.40').version.name, '2.40');
   assert.equal(matchVersion(versions, '9.9').version, null);
 });
+
+// --- explainability and descoping -------------------------------------------------
+
+import { explainScore, simulateDescope } from '../src/scoring.js';
+
+test('formula shows the arithmetic and adds up to the score', () => {
+  const a = assessReadiness(load('2.4.0'));
+  assert.equal(a.formula,
+    '100 - 2x20 (Critical bug still open) - 1x20 (Breaking change without migration notes) - 1x8 (Issue not done) - 2x3 (Missing description) - 2x3 (Not estimated) = 20');
+  assert.equal(100 - a.breakdown.reduce((s, l) => s + l.pointsLost, 0), a.score);
+  assert.deepEqual(a.breakdown[0].keys, ['ORB-1', 'ORB-2']);
+});
+
+test('formula of a clean release is "100 = 100"', () => {
+  assert.equal(assessReadiness(load('2.5.0')).formula, '100 = 100');
+});
+
+test('formula notes when the score is floored at 0', () => {
+  const findings = Array.from({ length: 6 }, (_, n) => ({ rule: 'CRITICAL_BUG_OPEN', key: `X-${n}` }));
+  assert.match(explainScore(findings, 0).formula, /= 0 \(floored at 0\)$/);
+});
+
+test('descoping ORB-2 and ORB-5 is simulated with the same rules', () => {
+  const s = simulateDescope(load('2.4.0'), ['orb-2', 'ORB-5', 'ORB-99']);
+  assert.deepEqual(s.excluded, ['ORB-2', 'ORB-5']);
+  assert.deepEqual(s.notInRelease, ['ORB-99']);
+  assert.equal(s.baseline.score, 20);
+  assert.equal(s.simulated.score, 48); // 20 + 20 (ORB-2 blocker) + 8 (ORB-5 unfinished)
+  assert.equal(s.delta, 28);
+  assert.equal(s.simulated.verdict, 'NO-GO'); // ORB-1 and ORB-3 still block
+});
+
+// --- decision record (Confluence storage format) -----------------------------------
+
+import { buildDecisionRecord, esc, recordTitle } from '../src/record.js';
+
+const record = (version) => {
+  const issues = load(version);
+  return buildDecisionRecord({
+    project: { key: 'ORB', name: 'Orbit Mobile (fictional demo data)' },
+    version: { name: version },
+    assessment: assessReadiness(issues),
+    notes: buildReleaseNotes(version, issues),
+    issueUrls: Object.fromEntries(issues.map((i) => [i.key, i.url])),
+    generatedAt: new Date('2026-12-18T10:42:05Z'),
+  });
+};
+
+test('record: title carries verdict, score and a timestamp', () => {
+  assert.equal(record('2.4.0').title, 'Go/No-Go ORB 2.4.0: NO-GO (20/100), 2026-12-18 10:42:05 UTC');
+});
+
+test('record: red lozenge, formula, every finding linked to its Jira issue', () => {
+  const { storage } = record('2.4.0');
+  assert.match(storage, /<ac:parameter ac:name="colour">Red<\/ac:parameter><ac:parameter ac:name="title">NO-GO/);
+  assert.ok(storage.includes('100 - 2x20 (Critical bug still open)'));
+  for (const t of truth['2.4.0']) assert.ok(storage.includes(`<a href="https://example.atlassian.net/browse/${t.key}">${t.key}</a>`), t.key);
+});
+
+test('record: green release has a green GO lozenge and no risk table', () => {
+  const { storage } = record('2.5.0');
+  assert.match(storage, /colour">Green<\/ac:parameter><ac:parameter ac:name="title">GO</);
+  assert.ok(!storage.includes('<th>Severity</th>'));
+});
+
+test('record: Jira text is escaped so the page cannot break', () => {
+  assert.equal(esc(`a < b & "c" 'd' >`), 'a &lt; b &amp; &quot;c&quot; &#39;d&#39; &gt;');
+  const issues = load('2.5.0').map((i) => (i.key === 'ORB-16' ? { ...i, summary: '<script>x</script> & co' } : i));
+  const { storage } = buildDecisionRecord({
+    project: { key: 'ORB', name: 'P' }, version: { name: '2.5.0' }, assessment: assessReadiness(issues),
+    notes: buildReleaseNotes('2.5.0', issues), issueUrls: {}, generatedAt: new Date(0),
+  });
+  assert.ok(!storage.includes('<script>'));
+  assert.ok(storage.includes('&lt;script&gt;x&lt;/script&gt; &amp; co'));
+});
+
+test('record: storage is well-formed XML (balanced tags)', () => {
+  const { storage } = record('2.4.0');
+  const stack = [];
+  for (const m of storage.matchAll(/<(\/?)([a-z0-9:-]+)[^>]*?(\/?)>/gi)) {
+    const [, closing, name, selfClosing] = m;
+    if (selfClosing) continue;
+    if (closing) assert.equal(stack.pop(), name, `unbalanced </${name}>`);
+    else stack.push(name);
+  }
+  assert.equal(stack.length, 0);
+});
+
+test('issue urls are built from the Jira self link', () => {
+  assert.equal(load('2.4.0')[0].url, 'https://example.atlassian.net/browse/ORB-1');
+});

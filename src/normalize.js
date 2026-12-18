@@ -52,6 +52,18 @@ export function readStoryPoints(fields, storyPointFieldIds) {
 }
 
 /**
+ * Builds the human link to an issue ("https://site/browse/KEY") from the
+ * `self` REST URL Jira returns with every issue. Null if `self` is missing.
+ */
+export function issueUrl(raw) {
+  try {
+    return `${new URL(raw.self).origin}/browse/${raw.key}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Converts one raw Jira issue into the flat shape used everywhere else.
  *
  * @param {object} raw A raw issue: { key, fields: {...} }.
@@ -69,6 +81,8 @@ export function normalizeIssue(raw, storyPointFieldIds = []) {
   const typeName = f.issuetype?.name || 'Unknown';
   return {
     key: raw.key,
+    // Browse link built from the issue's REST `self` URL, so it is always the right site.
+    url: issueUrl(raw),
     summary: f.summary || '',
     type: typeName,
     // Bug detection is by name. "Bogue" covers French sites that rename it.

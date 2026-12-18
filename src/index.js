@@ -1,17 +1,23 @@
 /**
  * index.js
  *
- * Entry points for the three Rovo actions declared in manifest.yml.
+ * Entry points for the Rovo actions declared in manifest.yml.
  * Each handler receives `payload` (the action inputs + a `context` object)
  * and returns a JSON object that the Rovo agent reads and explains.
  *
  * The handlers are thin: load data from Jira (jira.js), run the pure
- * deterministic logic (scoring.js, notes.js), shape a compact answer.
- * The language model never computes anything itself.
+ * deterministic logic (scoring.js, notes.js, record.js), shape a compact
+ * answer. The language model never computes anything itself.
+ *
+ * Only `publishDecisionRecord` writes (one new Confluence page). Its actionVerb
+ * is CREATE, so Rovo shows the user a confirmation card before running it
+ * (observed on a live site on 2026-12-18): a human approves every write.
  */
 import { loadRelease, UserFacingError } from './jira.js';
-import { assessReadiness, RULES, GO_THRESHOLD } from './scoring.js';
+import { assessReadiness, simulateDescope, RULES, GO_THRESHOLD } from './scoring.js';
 import { buildReleaseNotes } from './notes.js';
+import { buildDecisionRecord } from './record.js';
+import { resolveSpace, createPage } from './confluence.js';
 
 /**
  * Project key from the action input, or from the Jira page the user is on.
@@ -19,6 +25,11 @@ import { buildReleaseNotes } from './notes.js';
  */
 function projectFrom(payload) {
   return payload.project || payload.context?.jira?.projectKey || '';
+}
+
+/** "ORB-2, ORB-5 orb-7" -> ["ORB-2", "ORB-5", "ORB-7"] */
+export function parseKeys(text) {
+  return String(text || '').toUpperCase().match(/[A-Z][A-Z0-9]+-\d+/g) || [];
 }
 
 /**
@@ -33,8 +44,16 @@ function safe(handler) {
       if (error instanceof UserFacingError) {
         return { ok: false, needsInput: true, message: error.message, ...error.extra };
       }
+      // asUser() throws NEEDS_AUTHENTICATION_ERR when the user has not yet granted
+      // the app's scopes. It must reach the platform, which then shows the user an
+      // "Allow access" prompt. Swallowing it would block the consent flow.
+      // The Forge log shows it as "[NEEDS_AUTHENTICATION_ERR: ...]", i.e. as the error name.
+      const tag = [error?.name, error?.code, error?.message].join(' ');
+      if (tag.includes('NEEDS_AUTHENTICATION_ERR')) {
+        throw error;
+      }
       console.error('Go/No-Go action failed', error);
-      return { ok: false, message: 'Jira could not be read. No result was computed, so nothing should be inferred.', error: String(error.message || error) };
+      return { ok: false, message: 'Jira or Confluence could not be reached. No result was computed, so nothing should be inferred.', error: String(error.message || error) };
     }
   };
 }
@@ -46,6 +65,9 @@ const header = ({ project, version, issues }) => ({
   version: { name: version.name, released: version.released, releaseDate: version.releaseDate },
   issueCount: issues.length,
 });
+
+const rulebook = () => Object.entries(RULES).map(([id, r]) => ({ id, severity: r.severity, weight: r.weight, title: r.title, explain: r.explain }));
+const scoringRule = `score = max(0, 100 - sum of rule weights). GO requires zero blockers and score >= ${GO_THRESHOLD}.`;
 
 /** Action 1: the raw facts of a release, compact. */
 export const getReleaseIssues = safe(async (payload) => {
@@ -67,17 +89,26 @@ export const getReleaseIssues = safe(async (payload) => {
   };
 });
 
-/** Action 2: the deterministic gate. */
+/** Action 2: the deterministic gate, with an optional descoping simulation. */
 export const assessRelease = safe(async (payload) => {
   const release = await loadRelease(projectFrom(payload), payload.version);
+  const descope = parseKeys(payload.descope);
+  if (descope.length > 0) {
+    const sim = simulateDescope(release.issues, descope);
+    return {
+      ...header(release),
+      mode: 'SIMULATION: nothing was changed in Jira',
+      excluded: sim.excluded,
+      notInRelease: sim.notInRelease,
+      before: sim.baseline,
+      after: { verdict: sim.simulated.verdict, score: sim.simulated.score, formula: sim.simulated.formula, reasons: sim.simulated.reasons },
+      delta: sim.delta,
+      remainingFindings: sim.simulated.findings,
+      scoring: scoringRule,
+    };
+  }
   const assessment = assessReadiness(release.issues);
-  return {
-    ...header(release),
-    ...assessment,
-    // The rulebook travels with the answer so the agent can explain every point lost.
-    rulebook: Object.entries(RULES).map(([id, r]) => ({ id, severity: r.severity, weight: r.weight, title: r.title, explain: r.explain })),
-    scoring: `score = max(0, 100 - sum of rule weights). GO requires zero blockers and score >= ${GO_THRESHOLD}.`,
-  };
+  return { ...header(release), mode: 'LIVE', ...assessment, rulebook: rulebook(), scoring: scoringRule };
 });
 
 /** Action 3: the release notes draft, with the verdict attached as a warning. */
@@ -90,6 +121,24 @@ export const draftReleaseNotes = safe(async (payload) => {
     verdict: assessment.verdict,
     score: assessment.score,
     blockers: assessment.findings.filter((f) => f.severity === 'blocker').map((f) => ({ key: f.key, rule: f.rule })),
-    notes,
+    notes: { markdown: notes.markdown, shipped: notes.shipped, excluded: notes.excluded, themes: notes.themes },
   };
+});
+
+/**
+ * Action 4: publish the decision record as a new Confluence page.
+ * Runs only after the user confirmed Rovo's confirmation card (actionVerb CREATE).
+ */
+export const publishDecisionRecord = safe(async (payload) => {
+  const release = await loadRelease(projectFrom(payload), payload.version);
+  const space = await resolveSpace(payload.space);
+  const assessment = assessReadiness(release.issues);
+  const notes = buildReleaseNotes(release.version.name, release.issues);
+  const issueUrls = Object.fromEntries(release.issues.map((i) => [i.key, i.url]));
+  const record = buildDecisionRecord({
+    project: release.project, version: release.version, assessment, notes, issueUrls, generatedAt: new Date(),
+  });
+
+  const page = await createPage(space.id, record.title, record.storage);
+  return { ok: true, published: true, space: space.key, page, verdict: assessment.verdict, score: assessment.score };
 });

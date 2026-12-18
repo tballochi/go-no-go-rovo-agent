@@ -157,5 +157,47 @@ export function assessReadiness(issues) {
   const verdict = reasons.length === 0 ? 'GO' : 'NO-GO';
   if (verdict === 'GO') reasons.push(`No blocker and score ${score} is at or above ${GO_THRESHOLD}.`);
 
-  return { verdict, score, threshold: GO_THRESHOLD, reasons, counts, stats, findings };
+  const { breakdown, formula } = explainScore(findings, score);
+  return { verdict, score, threshold: GO_THRESHOLD, reasons, formula, breakdown, counts, stats, findings };
+}
+
+/**
+ * Shows the arithmetic behind the score, one term per rule, in rule order.
+ * Example: "100 - 2x20 (Critical bug still open) - 1x8 (Issue not done) = 52".
+ * This is what makes the number auditable by a human in one glance.
+ */
+export function explainScore(findings, score) {
+  const breakdown = Object.entries(RULES)
+    .map(([rule, def]) => {
+      const keys = findings.filter((f) => f.rule === rule).map((f) => f.key);
+      return { rule, title: def.title, severity: def.severity, count: keys.length, weight: def.weight, pointsLost: keys.length * def.weight, keys };
+    })
+    .filter((line) => line.count > 0);
+  const terms = breakdown.map((l) => ` - ${l.count}x${l.weight} (${l.title})`).join('');
+  const floored = 100 - breakdown.reduce((s, l) => s + l.pointsLost, 0) < 0 ? ' (floored at 0)' : '';
+  return { breakdown, formula: `100${terms} = ${score}${floored}` };
+}
+
+/**
+ * "What if we take these issues out of the release?" The PO's real lever on a
+ * Friday. Re-runs the exact same gate on the remaining issues, so the answer
+ * is as deterministic as the baseline.
+ *
+ * @param {object[]} issues Normalised issues of the version.
+ * @param {string[]} keysToExclude Issue keys the PO proposes to move out.
+ */
+export function simulateDescope(issues, keysToExclude) {
+  const wanted = [...new Set(keysToExclude.map((k) => String(k).trim().toUpperCase()).filter(Boolean))];
+  const inRelease = new Set(issues.map((i) => i.key));
+  const excluded = wanted.filter((k) => inRelease.has(k));
+  const notInRelease = wanted.filter((k) => !inRelease.has(k));
+  const baseline = assessReadiness(issues);
+  const simulated = assessReadiness(issues.filter((i) => !excluded.includes(i.key)));
+  return {
+    excluded,
+    notInRelease,
+    baseline: { verdict: baseline.verdict, score: baseline.score },
+    simulated,
+    delta: simulated.score - baseline.score,
+  };
 }
