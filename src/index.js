@@ -17,7 +17,7 @@ import { loadRelease, UserFacingError } from './jira.js';
 import { assessReadiness, simulateDescope, RULES, GO_THRESHOLD } from './scoring.js';
 import { buildReleaseNotes } from './notes.js';
 import { buildDecisionRecord } from './record.js';
-import { resolveSpace, createPage } from './confluence.js';
+import { resolveSpaceForUser, createPage } from './confluence.js';
 
 /**
  * Project key from the action input, or from the Jira page the user is on.
@@ -131,7 +131,9 @@ export const draftReleaseNotes = safe(async (payload) => {
  */
 export const publishDecisionRecord = safe(async (payload) => {
   const release = await loadRelease(projectFrom(payload), payload.version);
-  const space = await resolveSpace(payload.space);
+  // The accountId comes from the Forge context, never from the inputs (inputs are model-controlled).
+  const accountId = payload.context?.accountId;
+  const space = await resolveSpaceForUser(payload.space, accountId);
   const assessment = assessReadiness(release.issues);
   const notes = buildReleaseNotes(release.version.name, release.issues);
   const issueUrls = Object.fromEntries(release.issues.map((i) => [i.key, i.url]));
@@ -139,6 +141,6 @@ export const publishDecisionRecord = safe(async (payload) => {
     project: release.project, version: release.version, assessment, notes, issueUrls, generatedAt: new Date(),
   });
 
-  const page = await createPage(space.id, record.title, record.storage);
+  const page = await createPage(space, record.title, record.storage);
   return { ok: true, published: true, space: space.key, page, verdict: assessment.verdict, score: assessment.score };
 });

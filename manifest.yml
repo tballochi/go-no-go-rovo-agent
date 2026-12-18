@@ -143,7 +143,7 @@ modules:
           title: Confluence space
           type: string
           required: false
-          description: Confluence space key or name where the page is created. If empty, the action returns the list of spaces to choose from.
+          description: Confluence space key where the page is created, for example ORBREL. Ask the user if unknown.
   function:
     - key: publishDecisionRecord
       handler: index.publishDecisionRecord
@@ -159,8 +159,9 @@ resources:
 permissions:
   scopes:
     - read:jira-work
-    - read:confluence-space.summary
-    - write:confluence-content
+    - read:space:confluence
+    - write:page:confluence
+    - read:content.permission:confluence
 app:
   runtime:
     name: nodejs26.x
