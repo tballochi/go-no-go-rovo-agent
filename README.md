@@ -13,7 +13,7 @@ Go/No-Go reads the Jira version, computes a readiness score with fixed rules, sh
 | Time | Path |
 |---|---|
 | 1 minute | Watch the video. The score changes live when a blocker is fixed in Jira. |
-| 5 minutes | Install, seed the demo data, ask the three conversation starters. |
+| 5 minutes | Install, seed the demo data, ask the four conversation starters. |
 | 15 minutes | Also fix a planted risk in Jira, ask again, read `src/scoring.js` and run `npm test`. |
 
 ### Install and test (5 minutes)
@@ -64,6 +64,7 @@ Measured on the fictional demo dataset (25 issues, 2 versions, 8 planted risks):
 
 - **Planted risks found: 8 of 8, with no false positive** on version 2.4.0, and **0 findings** on the clean version 2.5.0. Checked by `npm test` against the raw Jira response captured from the demo site, and end to end in Rovo Chat.
 - **Live fix:** closing ORB-1 in Jira moves the score from 20 to 40 on the next question.
+- **Response time in Rovo Chat:** 8 to 11 seconds per answer (assessment, simulation, GO check, re-check, notes), and 9 seconds from confirmation to published Confluence page. One recorded run on the demo site, 18 December 2026.
 - **23 unit tests**, including determinism (same result whatever the issue order), XML escaping of Jira text in the Confluence page, and a well-formedness check of the page markup.
 
 The dataset is small and was written by the author, so these numbers show the rules behave as specified. They do not measure accuracy on real-world backlogs.
