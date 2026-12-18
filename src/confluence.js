@@ -29,6 +29,14 @@ async function confluence(path, options = {}) {
   });
   if (!response.ok) {
     const body = await response.text();
+    // Seen on a live site: 403 when the app was installed for Jira only.
+    // Tell the user how to fix it instead of failing with a raw error.
+    if (response.status === 403 && /not installed/i.test(body)) {
+      throw new UserFacingError(
+        'Go/No-Go is installed for Jira but not for Confluence on this site, so I cannot publish. '
+          + 'A site admin can open the installation link again and add Confluence. The assessment and the release notes still work.',
+      );
+    }
     const error = new Error(`Confluence returned ${response.status}: ${body.slice(0, 300)}`);
     error.status = response.status;
     throw error;

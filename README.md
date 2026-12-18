@@ -18,7 +18,7 @@ Go/No-Go reads the Jira version, computes a readiness score with fixed rules, sh
 
 ### Install and test (5 minutes)
 
-1. Install the app on your Atlassian site with the installation link from the Devpost page, for **Jira and Confluence** (site admin needed). The site needs Rovo, for example a Forge demo site.
+1. Install the app on your Atlassian site with the installation link from the Devpost page (site admin needed). The site needs Rovo, for example a Forge demo site. Keep both **Jira** and **Confluence** ticked. Check afterwards that both are listed under your site's apps: in our test, the first pass installed Jira only, and opening the link a second time added Confluence. Without Confluence, everything works except publishing, and the agent says so.
 2. Create the fictional demo data. Open your Jira site in the browser, open the DevTools console, paste the content of [`demo/seed-in-browser.js`](demo/seed-in-browser.js) and press Enter. It creates a project `ORB` ("Orbit Mobile (fictional demo data)") with two versions:
    - `2.4.0`: 15 issues with 8 planted risks.
    - `2.5.0`: 10 clean, shipped issues.
