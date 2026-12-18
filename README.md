@@ -1,27 +1,60 @@
 # Go/No-Go
 
 **A deterministic release gate for Product Owners, built on Rovo.**
+15 Jira issues, 8 hidden risks, one verdict that Rovo explains and cannot bend. Then the agent acts, one confirmed step at a time.
 
-It is Friday before a release. The Product Owner must say go or no-go, then write the release notes for stakeholders. They ask Rovo:
+![From NO-GO 20 to released, in Rovo Chat](docs/img/hero.png)
+
+<sub>Real screenshots of Rovo Chat on our demo site. The project "Orbit Mobile" and all its data are fictional.</sub>
+
+`Atlassian Forge` · `Rovo agent` · `7 actions` · `0 LLM calls from the app` · `0 storage` · `0 external egress` · `32 tests` · `500-version synthetic benchmark`
+
+---
+
+## The Friday problem
+
+It is Friday, 4 pm. Release 2.4 ships on Monday, and everyone waits for one word from the Product Owner: go, or no-go?
+
+The answer is spread across the version's issues. A critical bug is still open: the payment screen crashes on Android 14. A breaking change has no migration notes. Some work was never estimated. Finding all of it means opening every issue, one by one. Then come the follow-ups: tell the owners, cut scope, mark the release, write it up.
+
+For the author, that is **about half a day of work before every release** (my own estimate, by hand). And on Monday morning the decision is still hard to defend: "why did we ship with that bug open?"
+
+A generic AI assistant does not fix this. Ask it twice and you can get two answers. A release gate cannot be an opinion.
+
+## What Go/No-Go does
+
+You ask in plain English in Rovo Chat:
 
 > Where are we on release 2.4 of ORB, and what is blocking?
 
-Go/No-Go reads the Jira version, computes a readiness score with fixed rules, shows the arithmetic and lists every risk with its Jira key. Then it acts, each time after the user confirms Rovo's confirmation card:
+| | Before | With Go/No-Go |
+|---|---|---|
+| Find the risks | Open the 15 issues one by one | One question; answers in 8 to 11 s (measured) |
+| Decide | A verdict that is really an opinion | A score with its arithmetic, every risk with its Jira key |
+| Cut scope | Guess, then move issues by hand | Simulate first, then move them for real after a confirmation card |
+| Tell the owners | Mention it in a meeting | One Jira comment per blocker: what blocks, how to clear it |
+| Ship | Click Release and hope | The code re-checks live Jira data and **refuses** unless GO |
+| Explain later | Notes written by hand | Release notes and a decision page in Confluence |
 
-- **moves** the blocking issues out of the release for real, after a simulation;
-- **comments** on each blocker in Jira, with the rule that blocks and how to clear it;
-- **releases** the version in Jira, and refuses to if the gate says NO-GO;
-- **publishes** the decision record to Confluence.
+The score is computed by code, not by the model. Rovo understands the question and explains the result. It never computes, never invents an issue, a status or a number, and cannot release a NO-GO version, because the code refuses.
 
-It also drafts release notes grouped by theme. The score is computed by code, not by the model, and the code decides what may be written. The model reads the result and explains it. It never invents an issue, a status or a number.
+![What stays behind: a Jira comment on each blocker and a Confluence decision record](docs/img/trail.png)
+
+## Principles
+
+- **The code decides, the model explains.** Every rule is a pure function in [`src/scoring.js`](src/scoring.js). Same data, same score, whatever the order of the issues.
+- **Every number shows its arithmetic.** `100 - 2x20 (Critical bug still open) - 1x20 (Breaking change without migration notes) - 1x8 (Issue not done) - 2x3 (Missing description) - 2x3 (Not estimated) = 20`.
+- **Every risk cites its Jira key.** Nothing is summarised away.
+- **Read-only by default.** Every write is a separate action behind Rovo's confirmation card, and Jira writes run as the user, so Jira refuses anything they could not do by hand.
+- **The gate cannot be bypassed.** `releaseGuard()` re-reads the version at the moment of release and refuses unless the verdict is GO.
 
 ## For judges
 
 | Time | Path |
 |---|---|
-| 1 minute | Watch the video. The score changes live when a blocker is fixed in Jira. |
-| 5 minutes | Install, seed the demo data, ask the conversation starters. |
-| 15 minutes | Walk the full release: descope for real, comment on blockers, fix them, release. Read `src/scoring.js` and `src/plans.js`, run `npm test`. |
+| 1 minute | Watch the video, or look at the image at the top: the full path from NO-GO 20 to released. |
+| 5 minutes | Install, seed the fictional data, ask the conversation starters. |
+| 15 minutes | Walk the full release (descope, comment, refused, fix, GO 88, release, publish). Read `src/scoring.js` and `src/plans.js`, run `npm test` and `npm run bench`. |
 
 ### Install and test (5 minutes)
 
@@ -46,7 +79,7 @@ It also drafts release notes grouped by theme. The score is computed by code, no
 
 ## How the gate works
 
-Every rule is a small pure function in [`src/scoring.js`](src/scoring.js). Each finding removes a fixed number of points from 100.
+Each finding removes a fixed number of points from 100.
 
 | Rule | Severity | Weight | Triggered when |
 |---|---|---|---|
@@ -58,7 +91,54 @@ Every rule is a small pure function in [`src/scoring.js`](src/scoring.js). Each 
 
 **Verdict:** GO only if there is no blocker and the score is at least 80. An empty version is NO-GO.
 
-Every answer carries the arithmetic, for example `100 - 2x20 (Critical bug still open) - 1x20 (Breaking change without migration notes) - 1x8 (Issue not done) - 2x3 (Missing description) - 2x3 (Not estimated) = 20`.
+## Measured results
+
+### Live, on the demo site (18 December 2026)
+
+- **8 of 8 planted risks found, no false positive** on version 2.4.0; **0 findings** on the clean version 2.5.0.
+- **Live fix:** closing ORB-1 in Jira moves the score from 20 to 40 on the next question.
+- **Full release:** moving ORB-2 and ORB-5 out gave 48; the release was refused at 48; after fixing ORB-1 and ORB-3 the score was 88 and the version was released.
+- **Response time in Rovo Chat:** 8 to 11 seconds per answer. After confirmation, Jira writes took 7 to 12 seconds and publishing to Confluence 9 seconds.
+
+### Synthetic benchmark (`npm run bench`)
+
+The benchmark generates 500 fictional Jira versions (16,107 issues, 3 to 60 per version) as **raw Jira REST responses**: ADF descriptions, status categories, English and French names (`Bogue`, `Sous-tâche`, `Terminé(e)`, `Critique`), story points on two different custom fields. It plants risks and records the expected findings while generating, without calling the code under test. It also adds traps that must **not** be flagged: a critical bug already done, a breaking change with its Migration section, epics, sub-tasks and bugs without points, a description of exactly 20 characters.
+
+| Check | Result (seed 42) |
+|---|---|
+| Planted risks found (recall) | 6,632 / 6,632 |
+| Findings that were planted (precision) | 6,632 / 6,632 |
+| Score equal to the expected score | 500 / 500 versions |
+| Verdict equal to the expected verdict | 500 / 500 (83 GO, 417 NO-GO) |
+| Same result with the issues in reverse order | 500 / 500 |
+| NO-GO versions the release guard let through | 0 / 500 |
+| Gate computation time | 0.04 ms per version on a laptop |
+
+**What this proves, and what it does not.** It proves that the code applies its written rules exactly, on varied and localised data, including edge cases. It does not prove that these rules are the right ones for your team, or measure accuracy on real-world backlogs. A smaller run of the benchmark is part of `npm test`.
+
+### What it is not
+
+The score tells you which rules failed. It does not predict how users will feel about a release, and it does not decide for you: every write waits for a human.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  U([Product Owner]) -->|plain English| R[Rovo Chat<br/>agent Go/No-Go]
+  R -->|3 GET actions| F[Forge functions<br/>src/index.js]
+  R -->|4 write actions<br/>after a confirmation card| F
+  F -->|asUser| J[(Jira REST v3<br/>versions, search/jql,<br/>edit issue, comment,<br/>release version)]
+  F -->|asApp after the user's<br/>permission check| C[(Confluence REST<br/>decision page)]
+  F --> P[Pure logic, unit tested<br/>normalize, scoring, notes,<br/>record, plans]
+  P -->|facts and arithmetic| R
+```
+
+- **Read actions (GET):** `assess-release-readiness` (with optional `descope` simulation), `draft-release-notes`, `get-release-issues`.
+- **Write actions, each behind a confirmation card:** `move-issues-out-of-release` (UPDATE), `comment-on-blockers` (CREATE), `release-version` (UPDATE), `publish-decision-record` (CREATE).
+- **What gets written is decided by code.** `src/plans.js` only moves keys that are really in the release, merges several blockers of one issue into one comment, and refuses to release a version that is not GO, re-checked from live Jira data at the moment of release.
+- **Scopes, each tied to an action:** `read:jira-work` (read the version), `write:jira-work` (move issues out, comments), `manage:jira-project` (mark a version released), `read:space:confluence`, `write:page:confluence`, `read:content.permission:confluence` (publish, after checking the user may edit the space). Endpoints, permissions and scopes were read in Atlassian's official REST v3 OpenAPI spec.
+- **Guided next step:** a `followUpPrompt` makes Rovo suggest the next useful step in release order with the real Jira keys, and never suggests releasing a NO-GO version.
+- **No LLM call from our code, no storage, no external egress.** Rovo does the conversation; our functions provide data and arithmetic.
 
 | Benefit for the PO | Capability | Code |
 |---|---|---|
@@ -66,48 +146,11 @@ Every answer carries the arithmetic, for example `100 - 2x20 (Critical bug still
 | Every risk is traceable | Each finding carries its Jira key | `findRisks()` |
 | A number anyone can recompute | Score formula returned with every assessment | `explainScore()` |
 | The Friday lever: cut scope | Descoping simulation with the same rules, nothing written | `simulateDescope()` |
+| From verdict to done | Move issues out, comment on blockers, release, each after a confirmation card | `src/plans.js`, `src/jira.js` |
+| A gate the model cannot bypass | Release re-checked from live Jira data and refused unless GO | `releaseGuard()` |
 | Notes ready for stakeholders | Shipped items only, by theme, breaking changes first, unshipped work listed apart | `src/notes.js` |
-| From verdict to done | Move issues out, comment on blockers, release the version, each after a confirmation card | `src/plans.js`, `src/jira.js` |
-| A gate the model cannot bypass | Release is re-checked from live Jira data and refused unless GO | `releaseGuard()` |
-| A decision record to share | One Confluence page, after Rovo's confirmation card and a permission check | `src/record.js`, `src/confluence.js` |
-| Works on any Jira site | Story point fields and issue types are discovered, French and English names handled | `src/normalize.js`, `src/jira.js` |
-| Sees only what the user may see | Jira reads are made as the user; Confluence writes are checked against the user's permissions first | `src/jira.js`, `src/confluence.js` |
-
-## Measured results
-
-Measured on the fictional demo dataset (25 issues, 2 versions, 8 planted risks):
-
-- **Planted risks found: 8 of 8, with no false positive** on version 2.4.0, and **0 findings** on the clean version 2.5.0. Checked by `npm test` against the raw Jira response captured from the demo site, and end to end in Rovo Chat.
-- **Live fix:** closing ORB-1 in Jira moves the score from 20 to 40 on the next question.
-- **Full release, live:** on the demo site, moving ORB-2 and ORB-5 out gave 48, the release was refused at 48, and after fixing ORB-1 and ORB-3 the score was 88 and the version was released. The same path is a unit test.
-- **Response time in Rovo Chat:** 8 to 11 seconds per answer (assessment, simulation, GO check, re-check, notes), and 9 seconds from confirmation to published Confluence page. After confirmation, the Jira writes took 7 to 12 seconds (move out, comments, release). Recorded runs on the demo site, 18 December 2026.
-- **31 unit tests**, including determinism (same result whatever the issue order), XML escaping of Jira text in the Confluence page, and a well-formedness check of the page markup.
-
-The dataset is small and was written by the author, so these numbers show the rules behave as specified. They do not measure accuracy on real-world backlogs.
-
-## Architecture
-
-```
-Rovo Chat  ->  rovo:agent "Go/No-Go" (prompt: never compute, always cite keys)
-                 |  calls one of 7 actions (3 GET; 4 UPDATE or CREATE, each behind a Rovo confirmation card)
-                 v
-           Forge functions (src/index.js)
-                 |  Jira: api.asUser().requestJira            Confluence: api.asApp() after a user permission check
-                 v                                            v
-           Jira REST v3: project, versions,          Confluence REST: spaces (v2), permission check (v1),
-           fields, search/jql; edit issue,           create page (v2)
-           add comment, update version
-                 |
-                 v
-           normalize.js -> scoring.js -> notes.js -> record.js, plans.js   (pure, unit tested)
-```
-
-- **Read actions (GET):** `assess-release-readiness` (with optional `descope` simulation), `draft-release-notes`, `get-release-issues`.
-- **Write actions, each behind a confirmation card:** `move-issues-out-of-release` (UPDATE), `comment-on-blockers` (CREATE), `release-version` (UPDATE), `publish-decision-record` (CREATE).
-- **What gets written is decided by code.** `src/plans.js` only moves keys that are really in the release, merges several blockers of one issue into one comment, and refuses to release a version that is not GO, re-checked from live Jira data at the moment of the release.
-- **Scopes:** `read:jira-work`, `write:jira-work` (move issues out, comments), `manage:jira-project` (mark a version released), `read:space:confluence`, `write:page:confluence`, `read:content.permission:confluence`. Jira writes are made as the user, so Jira refuses anything they could not do by hand: Edit issues, Add comments, Administer Projects for the release. Endpoints, permissions and scopes were read in Atlassian's official REST v3 OpenAPI spec.
-- **Guided next step:** a `followUpPrompt` makes Rovo suggest the next useful step in release order (simulate, apply, comment, release, notes, publish) with the real Jira keys, and never suggests releasing a NO-GO version.
-- **No LLM call from our code.** Rovo does the conversation, our functions provide data and arithmetic.
+| A decision record to share | One Confluence page, after a confirmation card and a permission check | `src/record.js`, `src/confluence.js` |
+| Works on any Jira site | Story point fields and issue types discovered at run time, French and English names | `src/normalize.js`, `src/jira.js` |
 
 ### Real challenges
 
@@ -115,6 +158,14 @@ Rovo Chat  ->  rovo:agent "Go/No-Go" (prompt: never compute, always cite keys)
 - Story point fields have different ids per site, and issue type names are localised. Both are discovered at run time.
 - Confluence REST v2 rejects classic scopes ("scope does not match"); it needs granular scopes.
 - `asUser()` calls to Confluence from a Rovo chat opened in Jira kept asking for authentication on our test site. Writes now run as the app, gated by Confluence's own permission check for the chatting user (account id from the Forge context, never from model inputs).
+- The Jira search index lags right after an edit, so the live score after moving issues out is computed from the remaining issues, not from a new search.
+
+## What's next
+
+- **A real team.** The author will present Go/No-Go to the Product Owner team at their company, a global container shipping line, as a candidate for their own release checks. Their conventions will decide which rules become configurable first.
+- Team-specific rules and weights, set by an admin.
+- "What changed since the last decision?", comparing with the previous record.
+- Running the gate from Jira Automation before a release date.
 
 ## Limits
 
@@ -131,9 +182,10 @@ Rovo Chat  ->  rovo:agent "Go/No-Go" (prompt: never compute, always cite keys)
 
 ```
 npm install
-npm test              # 31 unit tests, node:test, no extra dependency
+npm test              # 32 tests, node:test, no extra dependency
+npm run bench         # 500 synthetic versions; SEED and VERSIONS can be set
 forge deploy -e development
 forge install --upgrade
 ```
 
-All demo data in this repository is fictional.
+All demo and benchmark data in this repository is fictional.
