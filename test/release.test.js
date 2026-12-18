@@ -214,3 +214,63 @@ test('record: storage is well-formed XML (balanced tags)', () => {
 test('issue urls are built from the Jira self link', () => {
   assert.equal(load('2.4.0')[0].url, 'https://example.atlassian.net/browse/ORB-1');
 });
+
+// --- Jira write plans (pure: what gets written is decided by code) -------------
+
+import { planMoveOut, fixVersionUpdate, pickTargetVersion, releaseGuard, planBlockerComments, isoDate } from '../src/plans.js';
+
+test('move out: only keys really in the release are moved, others reported', () => {
+  const plan = planMoveOut(load('2.4.0'), ['ORB-2', 'ORB-5', 'ORB-99', 'ORB-2'], null);
+  assert.deepEqual(plan.toMove, ['ORB-2', 'ORB-5']);
+  assert.deepEqual(plan.notInRelease, ['ORB-99']);
+  assert.equal(plan.target, null);
+});
+
+test('move out: edit body removes the source version and only adds the target when given', () => {
+  assert.deepEqual(fixVersionUpdate(10001, null), { update: { fixVersions: [{ remove: { id: '10001' } }] } });
+  assert.deepEqual(fixVersionUpdate(10001, 10002), { update: { fixVersions: [{ remove: { id: '10001' } }, { add: { id: '10002' } }] } });
+});
+
+test('move out: target must exist, be unreleased and differ from the source', () => {
+  const versions = [{ id: '1', name: '2.3.0', released: true }, { id: '2', name: '2.4.0', released: false }, { id: '3', name: '2.5.0', released: false }];
+  const source = versions[1];
+  assert.equal(pickTargetVersion(versions, source, '', matchVersion).target, null);
+  assert.equal(pickTargetVersion(versions, source, '2.5', matchVersion).target.id, '3');
+  assert.ok(pickTargetVersion(versions, source, '2.4', matchVersion).error);
+  assert.ok(pickTargetVersion(versions, source, '2.3', matchVersion).error);
+  assert.ok(pickTargetVersion(versions, source, '9.9', matchVersion).error);
+});
+
+test('applying the descope gives the same score as the simulation (48)', () => {
+  const remaining = load('2.4.0').filter((i) => !['ORB-2', 'ORB-5'].includes(i.key));
+  assert.equal(assessReadiness(remaining).score, 48);
+});
+
+test('release gate: a NO-GO version is never released, a GO version is', () => {
+  const v = { name: '2.4.0', released: false };
+  assert.equal(releaseGuard(v, load('2.4.0')).allowed, false);
+  assert.equal(releaseGuard(v, load('2.5.0')).allowed, true);
+  assert.equal(releaseGuard({ ...v, released: true }, load('2.5.0')).allowed, false);
+});
+
+test('demo path: descope ORB-2 + ORB-5, close ORB-1, document ORB-3 -> GO 88, releasable', () => {
+  const issues = load('2.4.0')
+    .filter((i) => !['ORB-2', 'ORB-5'].includes(i.key))
+    .map((i) => (i.key === 'ORB-1' ? { ...i, statusCategory: 'done', status: 'Done' } : i))
+    .map((i) => (i.key === 'ORB-3' ? { ...i, description: `${i.description}\nMigration: call the v2 endpoint.` } : i));
+  const g = releaseGuard({ name: '2.4.0', released: false }, issues);
+  assert.equal(g.assessment.score, 88);
+  assert.equal(g.allowed, true);
+});
+
+test('blocker comments: one per blocking issue, in ADF, citing the rule', () => {
+  const plan = planBlockerComments('2.4.0', load('2.4.0'));
+  assert.deepEqual(plan.map((p) => p.key), ['ORB-1', 'ORB-2', 'ORB-3']);
+  assert.equal(plan[0].body.type, 'doc');
+  assert.match(JSON.stringify(plan[2].body), /Migration/);
+  assert.deepEqual(planBlockerComments('2.5.0', load('2.5.0')), []);
+});
+
+test('isoDate is yyyy-mm-dd', () => {
+  assert.equal(isoDate(new Date('2026-12-21T09:30:00Z')), '2026-12-21');
+});

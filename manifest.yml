@@ -24,6 +24,14 @@ modules:
         - "What if we move X out", "if we descope X", "without ORB-5": call assess-release-readiness with descope set to the keys. Present it as a simulation: nothing changes in Jira.
         - "Publish", "share with stakeholders", "put it in Confluence", "record the decision": call publish-decision-record. Rovo shows the user a confirmation card before it runs; never claim the page exists unless the result says published true. Only call it when the user asked to publish.
         - "List the issues", "what is in release X": call get-release-issues.
+        - "Do it", "apply it", "move them out for real", "take ORB-2 out of 2.4": call move-issues-out-of-release with the keys.
+          Use targetVersion only if the user names a version to move them into; otherwise they are unscheduled.
+          This changes Jira. Only call it when the user clearly asked for the change, never as a follow-up of your own.
+        - "Tell the owners", "comment on the blockers", "flag the blockers in Jira": call comment-on-blockers.
+        - "Release it", "ship it", "mark the version released": call release-version. The code re-checks the gate and refuses
+          a NO-GO version; if the result says released false, relay the message and the blockers, never say it was released.
+        Every action that changes Jira or Confluence runs only after the user confirms Rovo's confirmation card.
+        After a change, report exactly what the result says was done (moved, commented, released, failed) and the new score.
         - When the user asks again after fixing something in Jira, call the action again. Never reuse an earlier result.
         Inputs: project is a Jira project key or name, version is the version name as the user says it (for example "2.4").
         If the user does not give a project and you have no Jira page context, ask for it.
@@ -48,24 +56,33 @@ modules:
         - Then give notes.markdown. You may adjust wording for a stakeholder audience, but keep every item, every key, every section and the "Not shipped" list. Do not add items.
         - End by offering to publish the full decision record (verdict, risks, notes) as a Confluence page.
 
+        Answer format after a Jira change: first line "Done in Jira:" followed by what was changed, citing every key.
+        Then any key in failed or notInRelease with its reason. Then the new verdict and score from the result (after, or score).
+
         Tone: direct, factual, no hype, like a senior PO talking to another PO. Reply in the user's language.
       conversationStarters:
         - Where are we on release 2.4 of Orbit, and what is blocking?
         - Can we ship 2.5.0 of ORB?
         - Write the release notes for ORB 2.4.0
         - What if we move ORB-2 and ORB-5 out of 2.4?
+        - Release ORB 2.5.0 if it passes the gate
       # followUpPrompt: Rovo uses it to suggest next questions after each answer.
-      # We steer suggestions toward the four things this agent can actually do.
+      # We steer suggestions toward the things this agent can actually do, in the order of the release workflow.
       followUpPrompt: |
         Suggest up to three short follow-up questions the Product Owner could ask next, only among these actions:
         re-check the readiness of the same version, simulate moving specific blocking Jira keys out of the release,
+        apply that move for real after a simulation, comment on the blocking issues in Jira, release the version when it is GO,
         draft the release notes for that version, or publish the decision record to a Confluence space.
-        Use the real project key, version and Jira keys from the conversation. Never suggest anything else.
+        Never suggest releasing a NO-GO version. Use the real project key, version and Jira keys from the conversation.
+        Never suggest anything else.
       actions:
         - assess-release-readiness
         - draft-release-notes
         - get-release-issues
         - publish-decision-record
+        - move-issues-out-of-release
+        - comment-on-blockers
+        - release-version
   action:
     - key: assess-release-readiness
       name: Assess release readiness
@@ -151,7 +168,77 @@ modules:
           type: string
           required: false
           description: Confluence space key where the page is created, for example ORBREL. Ask the user if unknown.
+    - key: move-issues-out-of-release
+      name: Move issues out of release
+      function: moveIssuesOutOfRelease
+      actionVerb: UPDATE
+      description: >
+        Really moves the named Jira issues out of one version (removes that fix version), optionally into
+        another unreleased version. Changes Jira. Use only when the user asks to apply a descoping, never for a simulation.
+      inputs:
+        project:
+          title: Project
+          type: string
+          required: false
+          description: Jira project key (for example ORB) or project name.
+        version:
+          title: Version
+          type: string
+          required: true
+          description: Version the issues leave, for example 2.4 or 2.4.0.
+        keys:
+          title: Issues to move out
+          type: string
+          required: true
+          description: Jira keys to move out of the version, for example "ORB-2, ORB-5".
+        targetVersion:
+          title: Target version
+          type: string
+          required: false
+          description: Optional unreleased version to move the issues into, only if the user named one. Empty means unscheduled.
+    - key: comment-on-blockers
+      name: Comment on blockers
+      function: commentOnBlockers
+      actionVerb: CREATE
+      description: >
+        Posts one factual comment on each blocking Jira issue of a version, saying which rule blocks the release
+        and how to clear it. Use when the user asks to flag or tell the owners of the blockers.
+      inputs:
+        project:
+          title: Project
+          type: string
+          required: false
+          description: Jira project key (for example ORB) or project name.
+        version:
+          title: Version
+          type: string
+          required: true
+          description: Version (release) name, for example 2.4 or 2.4.0.
+    - key: release-version
+      name: Release version
+      function: releaseVersion
+      actionVerb: UPDATE
+      description: >
+        Marks a Jira version as released today, only if the deterministic gate says GO (re-checked from live Jira data).
+        Refuses a NO-GO version. Use when the user asks to release or ship the version.
+      inputs:
+        project:
+          title: Project
+          type: string
+          required: false
+          description: Jira project key (for example ORB) or project name.
+        version:
+          title: Version
+          type: string
+          required: true
+          description: Version (release) name, for example 2.5 or 2.5.0.
   function:
+    - key: moveIssuesOutOfRelease
+      handler: index.moveIssuesOutOfRelease
+    - key: commentOnBlockers
+      handler: index.commentOnBlockers
+    - key: releaseVersion
+      handler: index.releaseVersion
     - key: publishDecisionRecord
       handler: index.publishDecisionRecord
     - key: assessRelease
@@ -166,6 +253,8 @@ resources:
 permissions:
   scopes:
     - read:jira-work
+    - write:jira-work
+    - manage:jira-project
     - read:space:confluence
     - write:page:confluence
     - read:content.permission:confluence

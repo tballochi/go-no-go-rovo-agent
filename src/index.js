@@ -9,11 +9,18 @@
  * deterministic logic (scoring.js, notes.js, record.js), shape a compact
  * answer. The language model never computes anything itself.
  *
- * Only `publishDecisionRecord` writes (one new Confluence page). Its actionVerb
- * is CREATE, so Rovo shows the user a confirmation card before running it
- * (observed on a live site on 2026-12-18): a human approves every write.
+ * Four actions write, and each one does exactly one kind of change:
+ *  - moveIssuesOutOfRelease  takes named issues out of a version     (UPDATE)
+ *  - commentOnBlockers       explains the block on each blocker      (CREATE)
+ *  - releaseVersion          marks a GO version released in Jira     (UPDATE)
+ *  - publishDecisionRecord   creates one Confluence page             (CREATE)
+ * Their actionVerb is not GET, so Rovo asks the user to confirm before they
+ * run (observed on a live site on 2026-12-18): a human approves every write.
+ * What is written is decided by the pure functions in plans.js, never by the model.
  */
-import { loadRelease, UserFacingError } from './jira.js';
+import { loadRelease, UserFacingError, editIssue, addComment, markVersionReleased } from './jira.js';
+import { matchVersion } from './versions.js';
+import { planMoveOut, fixVersionUpdate, pickTargetVersion, releaseGuard, planBlockerComments, isoDate } from './plans.js';
 import { assessReadiness, simulateDescope, RULES, GO_THRESHOLD } from './scoring.js';
 import { buildReleaseNotes } from './notes.js';
 import { buildDecisionRecord } from './record.js';
@@ -143,4 +150,102 @@ export const publishDecisionRecord = safe(async (payload) => {
 
   const page = await createPage(space, record.title, record.storage);
   return { ok: true, published: true, space: space.key, page, verdict: assessment.verdict, score: assessment.score };
+});
+
+/** Short live assessment, returned after every Jira write so the agent shows the new state. */
+const liveSummary = (issues) => {
+  const a = assessReadiness(issues);
+  return { verdict: a.verdict, score: a.score, formula: a.formula, blockers: a.findings.filter((f) => f.severity === 'blocker').map((f) => ({ key: f.key, rule: f.rule, detail: f.detail })) };
+};
+
+/**
+ * Action 5: really move issues out of a release (the "apply" step after a simulation).
+ * Runs only after the user confirmed Rovo's card (actionVerb UPDATE).
+ * Each issue is edited separately, so one refusal does not hide the others.
+ */
+export const moveIssuesOutOfRelease = safe(async (payload) => {
+  const release = await loadRelease(projectFrom(payload), payload.version);
+  const keys = parseKeys(payload.keys);
+  if (keys.length === 0) throw new UserFacingError('Which Jira keys should I move out of the release? For example "ORB-2, ORB-5".');
+
+  const picked = pickTargetVersion(release.versions, release.version, payload.targetVersion, matchVersion);
+  if (picked.error) throw new UserFacingError(picked.error, { availableVersions: picked.availableVersions });
+
+  const before = liveSummary(release.issues);
+  const plan = planMoveOut(release.issues, keys, picked.target);
+  const moved = [];
+  const failed = [];
+  for (const key of plan.toMove) {
+    try {
+      await editIssue(key, fixVersionUpdate(release.version.id, plan.target?.id));
+      moved.push(key);
+    } catch (error) {
+      failed.push({ key, reason: error instanceof UserFacingError ? error.message : 'Jira rejected the edit.' });
+    }
+  }
+
+  // New state = the release minus the issues Jira accepted to move. We do not
+  // search Jira again here: its search index can lag a few seconds behind an edit.
+  const remaining = release.issues.filter((i) => !moved.includes(i.key));
+  return {
+    ...header({ ...release, issues: remaining }),
+    mode: 'APPLIED: Jira was changed',
+    moved,
+    movedTo: plan.target ? plan.target.name : 'no fix version (unscheduled)',
+    notInRelease: plan.notInRelease,
+    failed,
+    before: { verdict: before.verdict, score: before.score },
+    after: liveSummary(remaining),
+  };
+});
+
+/**
+ * Action 6: post one factual comment on each blocking issue, so the owners know
+ * what blocks the release and how to clear it. actionVerb CREATE (confirmation card).
+ */
+export const commentOnBlockers = safe(async (payload) => {
+  const release = await loadRelease(projectFrom(payload), payload.version);
+  const plan = planBlockerComments(release.version.name, release.issues);
+  if (plan.length === 0) return { ...header(release), commented: [], message: 'No blocker in this release, so no comment was posted.' };
+  const commented = [];
+  const failed = [];
+  for (const item of plan) {
+    try {
+      const id = await addComment(item.key, item.body);
+      commented.push({ key: item.key, rules: item.rules, commentId: id });
+    } catch (error) {
+      failed.push({ key: item.key, reason: error instanceof UserFacingError ? error.message : 'Jira rejected the comment.' });
+    }
+  }
+  return { ...header(release), mode: 'APPLIED: comments posted in Jira', commented, failed };
+});
+
+/**
+ * Action 7: mark the version released in Jira, only if the gate says GO.
+ * The gate is re-computed here from live Jira data: an earlier answer is never trusted.
+ * actionVerb UPDATE (confirmation card).
+ */
+export const releaseVersion = safe(async (payload) => {
+  const release = await loadRelease(projectFrom(payload), payload.version);
+  const guard = releaseGuard(release.version, release.issues);
+  if (!guard.allowed) {
+    return {
+      ...header(release),
+      released: false,
+      message: `${guard.reason} Nothing was changed in Jira.`,
+      verdict: guard.assessment.verdict,
+      score: guard.assessment.score,
+      blockers: guard.assessment.findings.filter((f) => f.severity === 'blocker').map((f) => ({ key: f.key, rule: f.rule })),
+    };
+  }
+  const version = await markVersionReleased(release.version.id, isoDate(new Date()));
+  return {
+    ...header(release),
+    mode: 'APPLIED: version released in Jira',
+    released: true,
+    version,
+    verdict: guard.assessment.verdict,
+    score: guard.assessment.score,
+    formula: guard.assessment.formula,
+  };
 });

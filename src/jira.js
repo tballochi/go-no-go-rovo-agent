@@ -1,7 +1,9 @@
 /**
  * jira.js
  *
- * The only file that talks to Jira. Read-only: every call is a GET.
+ * The only file that talks to Jira. Reads are GETs; the three writes at the
+ * bottom of the file run only from actions whose actionVerb is UPDATE or
+ * CREATE, i.e. after the user confirmed Rovo's confirmation card.
  *
  * Requests are made with `api.asUser()`, so Jira applies the permissions of
  * the person chatting with the agent: they only see issues they can already
@@ -13,6 +15,14 @@
  *  - GET /rest/api/3/project/{key}/versions    list releases
  *  - GET /rest/api/3/field                     discover story point fields
  *  - GET /rest/api/3/search/jql                search issues (the old /search returns 410 Gone)
+ *
+ * Writes (method, path, permission and scope read in Atlassian's official
+ * OpenAPI spec, swagger-v3.v3.json, on 2026-12-18):
+ *  - PUT  /rest/api/3/issue/{key}          "Edit issues" permission, scope write:jira-work
+ *  - POST /rest/api/3/issue/{key}/comment  "Add comments" permission, scope write:jira-work
+ *  - PUT  /rest/api/3/version/{id}         "Administer Projects" permission, scope manage:jira-project
+ * Because they also go through asUser(), Jira refuses any write the person
+ * chatting could not do by hand in Jira. The app adds no rights of its own.
  */
 import api, { route } from '@forge/api';
 import { normalizeIssue } from './normalize.js';
@@ -36,6 +46,47 @@ async function getJson(path) {
     throw error;
   }
   return response.json();
+}
+
+/**
+ * Write helper (PUT or POST with a JSON body), as the user.
+ * Returns the parsed JSON, or null for an empty 204 answer.
+ * Throws a UserFacingError on 403 so the agent can say "you are not allowed".
+ */
+async function sendJson(method, path, body) {
+  const response = await api.asUser().requestJira(path, {
+    method,
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (response.status === 403 || response.status === 401) {
+    throw new UserFacingError('Jira refused this change: your Jira account does not have the permission it needs. Nothing was changed by this step.');
+  }
+  if (!response.ok) {
+    const text = await response.text();
+    const error = new Error(`Jira returned ${response.status} for ${method} ${path}: ${text.slice(0, 300)}`);
+    error.status = response.status;
+    throw error;
+  }
+  const text = await response.text();
+  return text ? JSON.parse(text) : null;
+}
+
+/** Edits one issue with a documented `update` body (see plans.fixVersionUpdate). */
+export async function editIssue(key, body) {
+  await sendJson('PUT', route`/rest/api/3/issue/${key}`, body);
+}
+
+/** Adds one comment (ADF body) to an issue. Returns the new comment id. */
+export async function addComment(key, adf) {
+  const comment = await sendJson('POST', route`/rest/api/3/issue/${key}/comment`, { body: adf });
+  return comment?.id || null;
+}
+
+/** Marks a version released on the given date (yyyy-mm-dd). */
+export async function markVersionReleased(versionId, releaseDate) {
+  const v = await sendJson('PUT', route`/rest/api/3/version/${versionId}`, { released: true, releaseDate });
+  return { id: v?.id, name: v?.name, released: Boolean(v?.released), releaseDate: v?.releaseDate || releaseDate };
 }
 
 /**
@@ -123,5 +174,5 @@ export async function loadRelease(projectInput, versionInput) {
   }
   const storyPointFieldIds = await discoverStoryPointFields();
   const issues = await fetchVersionIssues(project.key, version.id, storyPointFieldIds);
-  return { project, version, issues };
+  return { project, version, versions, issues };
 }
