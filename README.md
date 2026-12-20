@@ -7,6 +7,8 @@
 
 <sub>Real screenshots of Rovo Chat on our demo site. The project "Orbit Mobile" and all its data are fictional.</sub>
 
+**▶ [Watch the 2-minute demo (2:15)](https://youtu.be/XZdOjJ4M7hk)** · [Devpost page](https://devpost.com/software/go-no-go) · Codegeist 2026, Apps for Software Teams
+
 `Atlassian Forge` · `Rovo agent` · `10 actions` · `Jira project page (UI Kit)` · `memory between decisions` · `0 LLM calls from the app` · `0 app storage` · `0 external egress` · `53 tests` · `500-version synthetic benchmark`
 
 ---
