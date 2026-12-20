@@ -124,6 +124,22 @@ Every team has its own conventions, so the gate is configurable per Jira project
 - **Full release:** moving ORB-2 and ORB-5 out gave 48; the release was refused at 48; after fixing ORB-1 and ORB-3 the score was 88 and the version was released.
 - **Response time in Rovo Chat:** 8 to 11 seconds per answer. After confirmation, Jira writes took 7 to 12 seconds and publishing to Confluence 9 seconds.
 
+### Live load test: 200 issues in one version (20 December 2026)
+
+A second fictional project, NOVA "Nova Web (fictional load test)", holds one version 7.0.0 with **200 issues** (NOVA-1 to NOVA-200), so the app reads **2 pages** of `search/jql` results. The expected answer was written down before the test: 11 planted risks, 9 traps that must not be flagged (critical bugs already done, breaking changes with their Migration section, a description of exactly 20 characters, bugs without points), score 23, NO-GO. Anyone can rebuild it with [`demo/seed-load-test-in-browser.js`](demo/seed-load-test-in-browser.js).
+
+| Check, on the production app in Rovo Chat | Result |
+|---|---|
+| Verdict and score | NO-GO, 23 / 100, as expected |
+| Planted risks found, with the right key and rule | 11 / 11 |
+| Traps flagged by mistake | 0 / 9 |
+| Same answer in 3 new conversations | 3 / 3 (same score, same keys) |
+| Facts read | 200 issues, 197 done, 507 / 511 story points |
+| Response time in Rovo Chat, question to full answer | 11.6 to 13.6 seconds (3 runs) |
+| Release gate page, open to the version row with its verdict | 8.7 seconds |
+
+Times are wall-clock, measured by our browser script on one site on one day: they include Rovo's own reasoning and will vary.
+
 ### Synthetic benchmark (`npm run bench`)
 
 The benchmark generates 500 fictional Jira versions (16,107 issues, 3 to 60 per version) as **raw Jira REST responses**: ADF descriptions, status categories, English and French names (`Bogue`, `Sous-tâche`, `Terminé(e)`, `Critique`), story points on two different custom fields. It plants risks and records the expected findings while generating, without calling the code under test. It also adds traps that must **not** be flagged: a critical bug already done, a breaking change with its Migration section, epics, sub-tasks and bugs without points, a description of exactly 20 characters.
