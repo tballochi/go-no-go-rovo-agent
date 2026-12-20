@@ -20,6 +20,7 @@ modules:
         Which action to use:
         - "Where are we on release X", "can we ship", "go or no-go", "what is blocking": call assess-release-readiness.
         - "Write the release notes", "notes for stakeholders": call draft-release-notes.
+        - "Release notes for our users", "for end users", "for customers", "what's new", "app store notes": call draft-release-notes with audience "end users".
         - A request for both: call assess-release-readiness, then draft-release-notes.
         - "What if we move X out", "if we descope X", "without ORB-5": call assess-release-readiness with descope set to the keys. Present it as a simulation: nothing changes in Jira.
         - "Publish", "share with stakeholders", "put it in Confluence", "record the decision": call publish-decision-record. Rovo shows the user a confirmation card before it runs; never claim the page exists unless the result says published true. Only call it when the user asked to publish.
@@ -67,6 +68,10 @@ modules:
         - If the verdict returned with the notes is NO-GO, start with one warning line naming the blocker keys.
         - Then give notes.markdown. You may adjust wording for a stakeholder audience, but keep every item, every key, every section and the "Not shipped" list. Do not add items.
         - End by offering to publish the full decision record (verdict, risks, notes) as a Confluence page.
+        Answer format for end-user notes (audience "end users"):
+        - If the verdict is NO-GO, start with one line for the PO: these notes are for when the release ships, and name the blocker keys.
+        - Then notes.markdown, written for the people who use the app: you may warm up the wording, never add, merge or drop an item, and never show a Jira key inside the notes.
+        - Then, for the PO only, one short line per entry of notes.leftOut: KEY and the reason. Breaking changes left out need the PO's decision.
 
         Answer format after a Jira change: first line "Done in Jira:" followed by what was changed, citing every key.
         Then any key in failed or notInRelease with its reason. Then the new verdict and score from the result (after, or score).
@@ -141,8 +146,8 @@ modules:
       function: draftReleaseNotes
       actionVerb: GET
       description: >
-        Builds a release notes draft for one Jira version from shipped issues only, grouped by
-        theme, breaking changes first, each item with its Jira key. Also returns the verdict.
+        Builds release notes for one Jira version from shipped issues only: for stakeholders (by theme,
+        with Jira keys) or for end users (what's new, no keys). Also returns the verdict.
       inputs:
         project:
           title: Project
@@ -154,6 +159,11 @@ modules:
           type: string
           required: true
           description: Version (release) name, for example 2.4 or 2.4.0.
+        audience:
+          title: Audience
+          type: string
+          required: false
+          description: Who the notes are for. "end users" for the people who use the product (no Jira keys); leave empty for stakeholders.
     - key: get-release-issues
       name: Get release issues
       function: getReleaseIssues

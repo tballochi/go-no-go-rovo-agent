@@ -33,7 +33,7 @@ import { PROPERTY_KEY, resolveConfig, planConfigChange, describeConfig } from '.
 import { matchVersion } from './versions.js';
 import { planMoveOut, fixVersionUpdate, pickTargetVersion, releaseGuard, planBlockerComments, isoDate } from './plans.js';
 import { assessReadiness, simulateDescope, RULES } from './scoring.js';
-import { buildReleaseNotes } from './notes.js';
+import { buildReleaseNotes, buildEndUserNotes } from './notes.js';
 import { buildDecisionRecord } from './record.js';
 import { resolveSpaceForUser, createPage } from './confluence.js';
 
@@ -175,10 +175,28 @@ export const assessRelease = safe(async (payload) => {
   return { ...header(release), mode: 'LIVE', ...assessment, sinceLastDecision: memory, rulebook: rulebook(release.cfg), scoring: scoringRule(release.cfg) };
 });
 
-/** Action 3: the release notes draft, with the verdict attached as a warning. */
+/** True when the user asked for notes for the people who use the product. */
+export const isEndUserAudience = (text) => /end[\s-]?users?|customers?|users|public|app ?store|what'?s new/i.test(String(text || ''));
+
+/**
+ * Action 3: the release notes draft, with the verdict attached as a warning.
+ * audience "stakeholders" (default): by theme, with Jira keys, breaking changes and what is not shipped.
+ * audience "end users": "What's new", plain language, no keys; what was left out comes back to the PO.
+ */
 export const draftReleaseNotes = safe(async (payload) => {
   const release = await loadGate(payload);
   const assessment = assessReadiness(release.issues, release.cfg);
+  if (isEndUserAudience(payload.audience)) {
+    const notes = buildEndUserNotes(release.version.name, release.issues, release.cfg);
+    return {
+      ...header(release),
+      audience: 'end users',
+      verdict: assessment.verdict,
+      score: assessment.score,
+      blockers: assessment.findings.filter((f) => f.severity === 'blocker').map((f) => ({ key: f.key, rule: f.rule })),
+      notes: { markdown: notes.markdown, included: notes.included, leftOut: notes.leftOut },
+    };
+  }
   const notes = buildReleaseNotes(release.version.name, release.issues, release.cfg);
   return {
     ...header(release),

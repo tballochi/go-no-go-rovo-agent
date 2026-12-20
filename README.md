@@ -7,7 +7,7 @@
 
 <sub>Real screenshots of Rovo Chat on our demo site. The project "Orbit Mobile" and all its data are fictional.</sub>
 
-`Atlassian Forge` · `Rovo agent` · `10 actions` · `Jira project page (UI Kit)` · `memory between decisions` · `0 LLM calls from the app` · `0 app storage` · `0 external egress` · `49 tests` · `500-version synthetic benchmark`
+`Atlassian Forge` · `Rovo agent` · `10 actions` · `Jira project page (UI Kit)` · `memory between decisions` · `0 LLM calls from the app` · `0 app storage` · `0 external egress` · `53 tests` · `500-version synthetic benchmark`
 
 ---
 
@@ -17,7 +17,7 @@ It is Friday, 4 pm. Release 2.4 ships on Monday, and everyone waits for one word
 
 The answer is spread across the version's issues. A critical bug is still open: the payment screen crashes on Android 14. A breaking change has no migration notes. Some work was never estimated. Finding all of it means opening every issue, one by one. Then come the follow-ups: tell the owners, cut scope, mark the release, write it up.
 
-In the author's own Product Owner team, that is **about half a day of work before every release** (the team's experience, not a measured study). And on Monday morning the decision is still hard to defend: "why did we ship with that bug open?"
+The author is a Product Owner at one of the world's top container shipping companies. In that Product Owner team, that is **about half a day of work before every release** (the team's experience, not a measured study). And on Monday morning the decision is still hard to defend: "why did we ship with that bug open?"
 
 A generic AI assistant does not fix this. Ask it twice and you can get two answers. A release gate cannot be an opinion.
 
@@ -34,7 +34,7 @@ You ask in plain English in Rovo Chat:
 | Cut scope | Guess, then move issues by hand | Simulate first, then move them for real after a confirmation card |
 | Tell the owners | Mention it in a meeting | One Jira comment per blocker: what blocks, how to clear it |
 | Ship | Click Release and hope | The code re-checks live Jira data and **refuses** unless GO |
-| Explain later | Notes written by hand | Release notes and a decision page in Confluence |
+| Explain later | Notes written by hand | Release notes for stakeholders and for end users, and a decision page in Confluence |
 | Remember | "What did we decide on Friday, and what moved since?" | Each decision keeps a snapshot; ask what changed, risk by risk |
 | See it at a glance | Nobody opens a dashboard nobody built | A **Release gate** tab in every Jira project: all open versions, verdicts, risks, decision trail |
 
@@ -69,6 +69,7 @@ The score is computed by code, not by the model. Rovo understands the question a
    - `Where are we on release 2.4 of ORB, and what is blocking?` Expected: **NO-GO, score 20/100**, blockers ORB-1, ORB-2, ORB-3.
    - `Can we ship 2.5.0 of ORB?` Expected: **GO, score 100/100**.
    - `Write the release notes for ORB 2.4.0` Expected: a NO-GO warning, then the notes by theme with every Jira key.
+   - `Write the release notes of ORB 2.4.0 for our end users` Expected: "What's new" in plain English, no Jira key; the breaking changes and unshipped issues are listed for the PO only, with their reason.
    - `What if we move ORB-2 and ORB-5 out of 2.4?` Expected: simulation **20 -> 48**, nothing changed in Jira.
 4. Prove it is not hard-coded: move **ORB-1** to Done in Jira, then ask again. Expected: **score 40/100**, ORB-1 no longer listed.
 5. Act, from NO-GO to released. Each step shows a Rovo confirmation card first:
@@ -227,7 +228,7 @@ flowchart LR
 
 ```
 npm install
-npm test              # 49 tests, node:test, no extra dependency
+npm test              # 53 tests, node:test, no extra dependency
 npm run bench         # 500 synthetic versions; SEED and VERSIONS can be set
 forge deploy -e development
 forge install --upgrade

@@ -117,3 +117,56 @@ export function buildReleaseNotes(versionName, issues, cfg = DEFAULT_CONFIG) {
     themes: sections.filter((s) => s.kind === 'theme').map((s) => s.title),
   };
 }
+
+// ---------------------------------------------------------------------------
+// End-user release notes ("What's new"), for the people who use the product.
+//
+// Same principle as above: the code decides which items appear, the model may
+// only soften the wording. Different audience, so different rules:
+//  - no Jira keys, no internal vocabulary, no "not shipped" list;
+//  - only shipped work that users can notice: stories (New), bugs (Fixed),
+//    tasks (Improved); sub-tasks and epics are never listed;
+//  - an issue labelled "internal" or "no-release-note" is left out, and one
+//    labelled "release-note" is always kept (even a sub-task);
+//  - breaking changes are left out here: they speak to integrators, so the PO
+//    gets their keys back and decides what users must be told.
+// Everything left out is returned to the PO with its reason, never silently dropped.
+// ---------------------------------------------------------------------------
+
+export const INTERNAL_LABELS = ['internal', 'no-release-note'];
+export const FORCE_LABEL = 'release-note';
+
+const hasLabel = (issue, names) => issue.labels.some((l) => names.includes(String(l).toLowerCase()));
+
+/**
+ * @returns {{ markdown: string, sections: { title: string, items: string[] }[],
+ *   included: string[], leftOut: { key: string, reason: string }[] }}
+ */
+export function buildEndUserNotes(versionName, issues, cfg = DEFAULT_CONFIG) {
+  const sorted = [...issues].sort((a, b) => keyNumber(a.key) - keyNumber(b.key));
+  const groups = { New: [], Improved: [], Fixed: [] };
+  const included = [];
+  const leftOut = [];
+  for (const issue of sorted) {
+    const forced = hasLabel(issue, [FORCE_LABEL]);
+    let reason = null;
+    if (!isDone(issue)) reason = `not shipped (status ${issue.status})`;
+    else if (!forced && hasLabel(issue, INTERNAL_LABELS)) reason = 'labelled internal';
+    else if (!forced && (issue.isSubtask || issue.hierarchyLevel > 0)) reason = issue.isSubtask ? 'sub-task' : 'epic';
+    else if (!forced && isBreaking(issue, cfg)) reason = 'breaking change: decide what users must be told';
+    if (reason) {
+      leftOut.push({ key: issue.key, reason });
+      continue;
+    }
+    groups[kindOf(issue)].push(issue.summary);
+    included.push(issue.key);
+  }
+  const titles = { New: 'New', Improved: 'Improved', Fixed: 'Fixed' };
+  const sections = ['New', 'Improved', 'Fixed'].filter((k) => groups[k].length).map((k) => ({ title: titles[k], items: groups[k] }));
+  const lines = [`# What's new in ${versionName}`, ''];
+  for (const s of sections) {
+    lines.push(`## ${s.title}`, '', ...s.items.map((t) => `- ${t}`), '');
+  }
+  if (sections.length === 0) lines.push('No user-facing change in this version.', '');
+  return { markdown: lines.join('\n').trimEnd() + '\n', sections, included, leftOut };
+}
