@@ -19,11 +19,16 @@
  *  - commentOnBlockers       explains the block on each blocker      (CREATE)
  *  - releaseVersion          marks a GO version released in Jira     (UPDATE)
  *  - publishDecisionRecord   creates one Confluence page             (CREATE)
+ * Memory between decisions: publishing a record and releasing a version also
+ * keep a small snapshot of the gate on the project (history.js), so the next
+ * assessment can say what changed since the last decision.
+ *
  * Their actionVerb is not GET, so Rovo asks the user to confirm before they
  * run (observed on a live site on 2026-12-18): a human approves every write.
  * What is written is decided by the pure functions in plans.js, never by the model.
  */
-import { loadRelease, resolveProject, UserFacingError, editIssue, addComment, markVersionReleased, getProjectRules, setProjectRules, deleteProjectRules } from './jira.js';
+import { loadRelease, resolveProject, UserFacingError, editIssue, addComment, markVersionReleased, getProjectRules, setProjectRules, deleteProjectRules, getProjectHistory, setProjectHistory } from './jira.js';
+import { HISTORY_KEY, buildSnapshot, appendSnapshot, snapshotsFor, compareWithSnapshot, timeline } from './history.js';
 import { PROPERTY_KEY, resolveConfig, planConfigChange, describeConfig } from './config.js';
 import { matchVersion } from './versions.js';
 import { planMoveOut, fixVersionUpdate, pickTargetVersion, releaseGuard, planBlockerComments, isoDate } from './plans.js';
@@ -72,7 +77,7 @@ function safe(handler) {
 }
 
 /** The team's rules for a project: stored on the project, or the defaults. */
-async function loadRules(projectKey) {
+export async function loadRules(projectKey) {
   const { config, source, warnings } = resolveConfig(await getProjectRules(projectKey, PROPERTY_KEY));
   return { cfg: config, rules: describeConfig(config, source), ruleWarnings: warnings };
 }
@@ -81,6 +86,33 @@ async function loadRules(projectKey) {
 async function loadGate(payload) {
   const release = await loadRelease(projectFrom(payload), payload.version);
   return { ...release, ...(await loadRules(release.project.key)) };
+}
+
+/**
+ * Keeps a snapshot of this decision in the project's history (history.js).
+ * Called only from confirmed actions (publish, release). A failure here never
+ * undoes or hides the decision itself: it is reported next to it.
+ */
+async function rememberDecision(release, assessment, event, pageUrl) {
+  try {
+    const stored = await getProjectHistory(release.project.key, HISTORY_KEY);
+    const snapshot = buildSnapshot({ assessment, issues: release.issues, rulesSource: release.rules.source.startsWith('Default') ? 'default' : 'project', at: new Date(), event, pageUrl });
+    const by = await setProjectHistory(release.project.key, HISTORY_KEY, appendSnapshot(stored, release.version, snapshot));
+    return { stored: true, by };
+  } catch (error) {
+    console.error('Go/No-Go could not store the decision history', error);
+    return { stored: false, reason: error instanceof UserFacingError ? error.message : 'Jira did not accept the history update.' };
+  }
+}
+
+/** 'default' or 'project', the form stored in snapshots. */
+const sourceOf = (rules) => (rules.source.startsWith('Default') ? 'default' : 'project');
+
+/** Live comparison with the last recorded decision of this version, or null when there is none. */
+export async function sinceLastDecision(release, assessment) {
+  const snapshots = snapshotsFor(await getProjectHistory(release.project.key, HISTORY_KEY), release.version.id);
+  if (snapshots.length === 0) return { comparison: null, snapshots };
+  return { comparison: compareWithSnapshot(snapshots[snapshots.length - 1], assessment, release.issues, sourceOf(release.rules)), snapshots };
 }
 
 /** Header shared by every answer: what was read, and with which rules, so the agent can cite it. */
@@ -135,7 +167,12 @@ export const assessRelease = safe(async (payload) => {
     };
   }
   const assessment = assessReadiness(release.issues, release.cfg);
-  return { ...header(release), mode: 'LIVE', ...assessment, rulebook: rulebook(release.cfg), scoring: scoringRule(release.cfg) };
+  // Memory: a short "since the last decision" line, when one was recorded.
+  const { comparison } = await sinceLastDecision(release, assessment);
+  const memory = comparison
+    ? { since: comparison.since, before: comparison.before, delta: comparison.delta, newRisks: comparison.newRisks.length, clearedRisks: comparison.clearedRisks.length }
+    : null;
+  return { ...header(release), mode: 'LIVE', ...assessment, sinceLastDecision: memory, rulebook: rulebook(release.cfg), scoring: scoringRule(release.cfg) };
 });
 
 /** Action 3: the release notes draft, with the verdict attached as a warning. */
@@ -169,7 +206,8 @@ export const publishDecisionRecord = safe(async (payload) => {
   });
 
   const page = await createPage(space, record.title, record.storage);
-  return { ok: true, published: true, space: space.key, page, verdict: assessment.verdict, score: assessment.score };
+  const history = await rememberDecision(release, assessment, 'record', page.url);
+  return { ok: true, published: true, space: space.key, page, verdict: assessment.verdict, score: assessment.score, history };
 });
 
 /** Short live assessment, returned after every Jira write so the agent shows the new state. */
@@ -259,7 +297,9 @@ export const releaseVersion = safe(async (payload) => {
     };
   }
   const version = await markVersionReleased(release.version.id, isoDate(new Date()));
+  const history = await rememberDecision(release, guard.assessment, 'release');
   return {
+    history,
     ...header(release),
     mode: 'APPLIED: version released in Jira',
     released: true,
@@ -329,4 +369,23 @@ export const updateGateRules = safe(async (payload) => {
     };
   }
   return answer;
+});
+
+/**
+ * Action 10: what changed since the last recorded decision on this version. Read only.
+ * Compares the live release with the last snapshot (history.js), and lists the decision trail.
+ */
+export const compareWithLastDecision = safe(async (payload) => {
+  const release = await loadGate(payload);
+  const assessment = assessReadiness(release.issues, release.cfg);
+  const { comparison, snapshots } = await sinceLastDecision(release, assessment);
+  if (!comparison) {
+    return {
+      ...header(release),
+      hasHistory: false,
+      now: { verdict: assessment.verdict, score: assessment.score },
+      message: `No decision has been recorded for ${release.version.name} yet. Publishing a decision record (or releasing the version) starts the history.`,
+    };
+  }
+  return { ...header(release), hasHistory: true, ...comparison, now: { verdict: assessment.verdict, score: assessment.score, formula: assessment.formula }, trail: timeline(snapshots) };
 });

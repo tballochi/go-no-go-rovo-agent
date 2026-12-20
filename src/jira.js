@@ -21,6 +21,9 @@
  *  - PUT  /rest/api/3/issue/{key}          "Edit issues" permission, scope write:jira-work
  *  - POST /rest/api/3/issue/{key}/comment  "Add comments" permission, scope write:jira-work
  *  - PUT  /rest/api/3/version/{id}         "Administer Projects" permission, scope manage:jira-project
+ *  - PUT/DELETE /rest/api/3/project/{key}/properties/{prop}  "Administer Projects", scope manage:jira-project
+ *    (team rules and decision history; see setProjectHistory for the one asApp fallback)
+ *  - GET  /rest/api/3/mypermissions        scope read:jira-work, used before that fallback
  * Because they also go through asUser(), Jira refuses any write the person
  * chatting could not do by hand in Jira. The app adds no rights of its own.
  */
@@ -120,6 +123,44 @@ export async function deleteProjectRules(projectKey, propertyKey) {
     throw new UserFacingError('Jira refused this change: your Jira account does not have the permission it needs. Nothing was changed by this step.');
   }
   if (!response.ok && response.status !== 404) throw new Error(`Jira returned ${response.status} when deleting the project property.`);
+}
+
+/**
+ * Reads the gate's decision history (see history.js) stored on the project.
+ * Same as getProjectRules: undefined when there is none yet. Needs Browse Projects.
+ */
+export const getProjectHistory = getProjectRules;
+
+/** True when the user chatting can browse the project (GET /rest/api/3/mypermissions, scope read:jira-work). */
+export async function userCanBrowseProject(projectKey) {
+  const result = await getJson(route`/rest/api/3/mypermissions?projectKey=${projectKey}&permissions=BROWSE_PROJECTS`);
+  return result?.permissions?.BROWSE_PROJECTS?.havePermission === true;
+}
+
+/**
+ * Stores the decision history on the project.
+ *
+ * Jira only lets project admins write project properties. A Product Owner who
+ * is not a project admin must still be able to record a decision, so:
+ *  1. we first try as the user (project admins: Jira checks everything itself);
+ *  2. if Jira refuses (403), we write as the app, but ONLY after checking with
+ *     Jira that this user can browse the project. The history holds nothing the
+ *     user could not already see (issue keys, rule ids, scores), and it is only
+ *     written from actions the user confirmed (publish a record, release).
+ * Returns 'user', 'app', or throws if the user cannot browse the project.
+ */
+export async function setProjectHistory(projectKey, propertyKey, value) {
+  const path = route`/rest/api/3/project/${projectKey}/properties/${propertyKey}`;
+  const init = { method: 'PUT', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(value) };
+  const asUser = await api.asUser().requestJira(path, init);
+  if (asUser.ok) return 'user';
+  if (asUser.status !== 403) throw new Error(`Jira returned ${asUser.status} when storing the decision history.`);
+  if (!(await userCanBrowseProject(projectKey))) {
+    throw new UserFacingError('You cannot browse this project in Jira, so the decision history was not stored.');
+  }
+  const asApp = await api.asApp().requestJira(path, init);
+  if (!asApp.ok) throw new Error(`Jira returned ${asApp.status} when storing the decision history as the app.`);
+  return 'app';
 }
 
 /**

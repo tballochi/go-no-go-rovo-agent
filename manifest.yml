@@ -35,6 +35,12 @@ modules:
           "reset the rules": call update-gate-rules with only the fields the user asked to change (and version if the user named one,
           to show before and after). Blocker rules can be re-weighted but never switched off; if errors come back, relay them.
           Only call it when the user clearly asked to change the rules.
+        - "What changed since the last decision", "since Friday", "what moved since we last looked", "show the decision trail":
+          call compare-with-last-decision. Report before -> after (verdict and score), the delta, cleared risks with how they were cleared,
+          new risks with their keys, issues added or removed, and rule changes. If hasHistory is false, relay the message.
+        - An assessment result may carry sinceLastDecision. If it is not null, add one line after the verdict:
+          "Since the last decision (<since>): <before.score> -> <score>, <clearedRisks> cleared, <newRisks> new."
+        Publishing a record and releasing a version also store a snapshot of the gate on the project (history). If history.stored is false, say it in one line.
         Every answer carries rulesUsed. If its source is team rules, say so in one short line after the verdict (with the GO threshold).
         Every action that changes Jira or Confluence runs only after the user confirms Rovo's confirmation card.
         After a change, report exactly what the result says was done (moved, commented, released, failed) and the new score.
@@ -73,6 +79,7 @@ modules:
         - What if we move ORB-2 and ORB-5 out of 2.4?
         - Release ORB 2.5.0 if it passes the gate
         - Show the gate rules of ORB
+        - What changed on ORB 2.4 since the last decision?
       # followUpPrompt: Rovo uses it to suggest next questions after each answer.
       # We steer suggestions toward the things this agent can actually do, in the order of the release workflow.
       followUpPrompt: |
@@ -80,7 +87,7 @@ modules:
         re-check the readiness of the same version, simulate moving specific blocking Jira keys out of the release,
         apply that move for real after a simulation, comment on the blocking issues in Jira, release the version when it is GO,
         draft the release notes for that version, publish the decision record to a Confluence space,
-        or show the gate rules of the project.
+        show what changed since the last decision, or show the gate rules of the project.
         Never suggest releasing a NO-GO version. Use the real project key and version from the conversation.
         Only name a Jira key if an action result in this conversation returned it as a blocker or finding; otherwise name no key.
         After a rules answer, suggest re-checking a version with the new rules, not descoping.
@@ -95,6 +102,15 @@ modules:
         - release-version
         - get-gate-rules
         - update-gate-rules
+        - compare-with-last-decision
+  jira:projectPage:
+    - key: release-gate-page
+      title: Release gate
+      icon: resource:assets;icon.svg
+      resource: release-gate-ui
+      resolver:
+        function: releaseGatePage
+      render: native
   action:
     - key: assess-release-readiness
       name: Assess release readiness
@@ -162,7 +178,7 @@ modules:
       actionVerb: CREATE
       description: >
         Creates one Confluence page with the Go/No-Go decision record of a Jira version
-        (verdict, score formula, risks, release notes). Use only when the user asks to publish
+        (verdict, score formula, risks, release notes) and keeps a history snapshot. Use only when the user asks to publish
         or share the decision.
       inputs:
         project:
@@ -232,7 +248,7 @@ modules:
       actionVerb: UPDATE
       description: >
         Marks a Jira version as released today, only if the deterministic gate says GO (re-checked from live Jira data).
-        Refuses a NO-GO version. Use when the user asks to release or ship the version.
+        Refuses a NO-GO version. Keeps a history snapshot. Use when the user asks to release or ship the version.
       inputs:
         project:
           title: Project
@@ -315,7 +331,29 @@ modules:
           type: string
           required: false
           description: Optional version name. If given, the answer shows its verdict before and after the change.
+    - key: compare-with-last-decision
+      name: Compare with the last decision
+      function: compareWithLastDecision
+      actionVerb: GET
+      description: >
+        Compares the live state of a release with the last recorded decision (decision record published or version released):
+        score and verdict before and after, risks cleared, new risks, issues added or removed, rule changes, and the decision trail.
+      inputs:
+        project:
+          title: Project
+          type: string
+          required: false
+          description: Jira project key (for example ORB) or project name.
+        version:
+          title: Version
+          type: string
+          required: true
+          description: Version (release) name, for example 2.4 or 2.4.0.
   function:
+    - key: compareWithLastDecision
+      handler: index.compareWithLastDecision
+    - key: releaseGatePage
+      handler: resolver.handler
     - key: getGateRules
       handler: index.getGateRules
     - key: updateGateRules
@@ -337,6 +375,8 @@ modules:
 resources:
   - key: assets
     path: assets
+  - key: release-gate-ui
+    path: src/frontend/index.jsx
 permissions:
   scopes:
     - read:jira-work
