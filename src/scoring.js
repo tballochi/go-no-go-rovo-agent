@@ -11,7 +11,11 @@
  *  - Every rule is a small named predicate with a fixed weight. The weights
  *    and thresholds are exported so the agent (and the README) can explain them.
  *  - The language model never computes the score. It only reads this output.
+ *  - A team can tune thresholds, names and weights (config.js). Every function
+ *    takes that configuration as an optional last argument; without it, the
+ *    default rules apply. Blocker rules always block, whatever the configuration.
  */
+import { DEFAULT_CONFIG } from './config.js';
 
 /**
  * The rules. `weight` is the number of points removed from 100 for each
@@ -50,30 +54,33 @@ export const RULES = {
   },
 };
 
-/** Score at or above which a release with no blocker is a GO. */
-export const GO_THRESHOLD = 80;
+/** Default score at or above which a release with no blocker is a GO. */
+export const GO_THRESHOLD = DEFAULT_CONFIG.goThreshold;
 
-/** Minimum description length (trimmed) for a description to count. */
-export const MIN_DESCRIPTION_LENGTH = 20;
+/** Default minimum description length (trimmed) for a description to count. */
+export const MIN_DESCRIPTION_LENGTH = DEFAULT_CONFIG.minDescriptionLength;
 
-/** Priority names treated as critical. Compared case-insensitively. */
-export const CRITICAL_PRIORITIES = ['critique', 'critical', 'highest', 'blocker', 'bloquant', 'très haute'];
+/** Default priority names treated as critical. Compared case-insensitively. */
+export const CRITICAL_PRIORITIES = DEFAULT_CONFIG.criticalPriorities;
 
-/** Labels that mark a breaking change. Compared case-insensitively. */
-export const BREAKING_LABELS = ['breaking-change', 'breaking'];
+/** Default labels that mark a breaking change. Compared case-insensitively. */
+export const BREAKING_LABELS = DEFAULT_CONFIG.breakingLabels;
+
+const escapeRegex = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // --- small predicates, exported for unit tests ---------------------------------
 
 export const isDone = (issue) => issue.statusCategory === 'done';
 
-export const isCritical = (issue) =>
-  issue.priority != null && CRITICAL_PRIORITIES.includes(issue.priority.toLowerCase());
+export const isCritical = (issue, cfg = DEFAULT_CONFIG) =>
+  issue.priority != null && cfg.criticalPriorities.includes(issue.priority.toLowerCase());
 
-export const isBreaking = (issue) =>
-  issue.labels.some((label) => BREAKING_LABELS.includes(label.toLowerCase()));
+export const isBreaking = (issue, cfg = DEFAULT_CONFIG) =>
+  issue.labels.some((label) => cfg.breakingLabels.includes(label.toLowerCase()));
 
-/** A breaking change is documented when its description has a "Migration" section. */
-export const hasMigrationNotes = (issue) => /\bmigration\b/i.test(issue.description);
+/** A breaking change is documented when its description mentions the migration keyword ("Migration" by default). */
+export const hasMigrationNotes = (issue, cfg = DEFAULT_CONFIG) =>
+  new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegex(cfg.migrationKeyword)}($|[^\\p{L}\\p{N}])`, 'iu').test(issue.description);
 
 /** Story points are expected on standard issues (not epics, not sub-tasks) that are not bugs. */
 export const needsEstimate = (issue) => issue.hierarchyLevel === 0 && !issue.isSubtask && !issue.isBug;
@@ -85,24 +92,28 @@ export const needsEstimate = (issue) => issue.hierarchyLevel === 0 && !issue.isS
  * @param {ReturnType<import('./normalize.js').normalizeIssue>[]} issues
  * @returns {{ rule: string, severity: string, key: string, summary: string, detail: string }[]}
  */
-export function findRisks(issues) {
+export function findRisks(issues, cfg = DEFAULT_CONFIG) {
   const findings = [];
-  const add = (rule, issue, detail) =>
+  // A rule whose team weight is 0 is switched off (only non-blocker rules can be).
+  const add = (rule, issue, detail) => {
+    if (cfg.weights[rule] === 0) return;
     findings.push({ rule, severity: RULES[rule].severity, key: issue.key, summary: issue.summary, detail });
+  };
 
   for (const issue of issues) {
-    const criticalOpenBug = issue.isBug && isCritical(issue) && !isDone(issue);
+    const criticalOpenBug = issue.isBug && isCritical(issue, cfg) && !isDone(issue);
     if (criticalOpenBug) {
       add('CRITICAL_BUG_OPEN', issue, `Priority ${issue.priority}, status ${issue.status}.`);
     }
-    if (isBreaking(issue) && !hasMigrationNotes(issue)) {
-      add('BREAKING_CHANGE_UNDOCUMENTED', issue, 'Labelled breaking-change, no "Migration" section in the description.');
+    if (isBreaking(issue, cfg) && !hasMigrationNotes(issue, cfg)) {
+      const keyword = cfg.migrationKeyword.charAt(0).toUpperCase() + cfg.migrationKeyword.slice(1);
+      add('BREAKING_CHANGE_UNDOCUMENTED', issue, `Labelled breaking-change, no "${keyword}" section in the description.`);
     }
     // An open critical bug is already a blocker: do not count it twice as "unfinished".
     if (!isDone(issue) && !criticalOpenBug) {
       add('UNFINISHED_ISSUE', issue, `Status ${issue.status}.`);
     }
-    if (issue.description.length < MIN_DESCRIPTION_LENGTH) {
+    if (issue.description.length < cfg.minDescriptionLength) {
       add('MISSING_DESCRIPTION', issue,
         issue.description.length === 0 ? 'Description is empty.' : `Description is only "${issue.description}".`);
     }
@@ -129,14 +140,15 @@ export function findRisks(issues) {
  *   findings: ReturnType<typeof findRisks>
  * }}
  */
-export function assessReadiness(issues) {
-  const findings = findRisks(issues);
+export function assessReadiness(issues, cfg = DEFAULT_CONFIG) {
+  const findings = findRisks(issues, cfg);
   const counts = { blocker: 0, major: 0, minor: 0 };
   let penalty = 0;
   for (const f of findings) {
     counts[f.severity] += 1;
-    penalty += RULES[f.rule].weight;
+    penalty += cfg.weights[f.rule];
   }
+  const threshold = cfg.goThreshold;
   const score = Math.max(0, 100 - penalty);
 
   const done = issues.filter(isDone);
@@ -153,12 +165,12 @@ export function assessReadiness(issues) {
   const reasons = [];
   if (issues.length === 0) reasons.push('No issues are assigned to this version.');
   if (counts.blocker > 0) reasons.push(`${counts.blocker} blocker(s) found.`);
-  if (score < GO_THRESHOLD) reasons.push(`Score ${score} is below the GO threshold of ${GO_THRESHOLD}.`);
+  if (score < threshold) reasons.push(`Score ${score} is below the GO threshold of ${threshold}.`);
   const verdict = reasons.length === 0 ? 'GO' : 'NO-GO';
-  if (verdict === 'GO') reasons.push(`No blocker and score ${score} is at or above ${GO_THRESHOLD}.`);
+  if (verdict === 'GO') reasons.push(`No blocker and score ${score} is at or above ${threshold}.`);
 
-  const { breakdown, formula } = explainScore(findings, score);
-  return { verdict, score, threshold: GO_THRESHOLD, reasons, formula, breakdown, counts, stats, findings };
+  const { breakdown, formula } = explainScore(findings, score, cfg);
+  return { verdict, score, threshold, reasons, formula, breakdown, counts, stats, findings };
 }
 
 /**
@@ -166,11 +178,12 @@ export function assessReadiness(issues) {
  * Example: "100 - 2x20 (Critical bug still open) - 1x8 (Issue not done) = 52".
  * This is what makes the number auditable by a human in one glance.
  */
-export function explainScore(findings, score) {
+export function explainScore(findings, score, cfg = DEFAULT_CONFIG) {
   const breakdown = Object.entries(RULES)
     .map(([rule, def]) => {
       const keys = findings.filter((f) => f.rule === rule).map((f) => f.key);
-      return { rule, title: def.title, severity: def.severity, count: keys.length, weight: def.weight, pointsLost: keys.length * def.weight, keys };
+      const weight = cfg.weights[rule];
+      return { rule, title: def.title, severity: def.severity, count: keys.length, weight, pointsLost: keys.length * weight, keys };
     })
     .filter((line) => line.count > 0);
   const terms = breakdown.map((l) => ` - ${l.count}x${l.weight} (${l.title})`).join('');
@@ -186,13 +199,13 @@ export function explainScore(findings, score) {
  * @param {object[]} issues Normalised issues of the version.
  * @param {string[]} keysToExclude Issue keys the PO proposes to move out.
  */
-export function simulateDescope(issues, keysToExclude) {
+export function simulateDescope(issues, keysToExclude, cfg = DEFAULT_CONFIG) {
   const wanted = [...new Set(keysToExclude.map((k) => String(k).trim().toUpperCase()).filter(Boolean))];
   const inRelease = new Set(issues.map((i) => i.key));
   const excluded = wanted.filter((k) => inRelease.has(k));
   const notInRelease = wanted.filter((k) => !inRelease.has(k));
-  const baseline = assessReadiness(issues);
-  const simulated = assessReadiness(issues.filter((i) => !excluded.includes(i.key)));
+  const baseline = assessReadiness(issues, cfg);
+  const simulated = assessReadiness(issues.filter((i) => !excluded.includes(i.key)), cfg);
   return {
     excluded,
     notInRelease,

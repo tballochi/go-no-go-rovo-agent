@@ -17,6 +17,7 @@
  *   Not shipped in this release   (issues assigned but not done)
  */
 import { isBreaking, isDone, hasMigrationNotes } from './scoring.js';
+import { DEFAULT_CONFIG } from './config.js';
 
 const DEFAULT_THEME = 'General';
 export const MISSING_MIGRATION = 'Migration notes missing in Jira: add them before publishing.';
@@ -29,8 +30,8 @@ function kindOf(issue) {
 }
 
 /** Returns the first paragraph of the description that mentions "Migration". */
-export function migrationParagraph(issue) {
-  const line = issue.description.split('\n').find((l) => /\bmigration\b/i.test(l));
+export function migrationParagraph(issue, cfg = DEFAULT_CONFIG) {
+  const line = issue.description.split('\n').find((l) => hasMigrationNotes({ description: l }, cfg));
   return line ? line.trim() : null;
 }
 
@@ -41,7 +42,7 @@ const keyNumber = (key) => Number(String(key).split('-').pop()) || 0;
  * @returns {{ kind: 'breaking'|'theme'|'notShipped', title: string,
  *   items: { key: string, url: string|null, text: string, prefix: string|null, note: string|null }[] }[]}
  */
-export function buildNoteSections(issues) {
+export function buildNoteSections(issues, cfg = DEFAULT_CONFIG) {
   // Sort by key number first so the output never depends on the order Jira returns.
   const sorted = [...issues].sort((a, b) => keyNumber(a.key) - keyNumber(b.key));
   const shipped = sorted.filter(isDone);
@@ -49,17 +50,17 @@ export function buildNoteSections(issues) {
   const item = (issue, prefix, note) => ({ key: issue.key, url: issue.url || null, text: issue.summary, prefix, note });
   const sections = [];
 
-  const breaking = shipped.filter(isBreaking);
+  const breaking = shipped.filter((i) => isBreaking(i, cfg));
   if (breaking.length > 0) {
     sections.push({
       kind: 'breaking',
       title: 'Breaking changes',
-      items: breaking.map((i) => item(i, null, hasMigrationNotes(i) ? migrationParagraph(i) : MISSING_MIGRATION)),
+      items: breaking.map((i) => item(i, null, hasMigrationNotes(i, cfg) ? migrationParagraph(i, cfg) : MISSING_MIGRATION)),
     });
   }
 
   const byTheme = new Map();
-  for (const issue of shipped.filter((i) => !isBreaking(i))) {
+  for (const issue of shipped.filter((i) => !isBreaking(i, cfg))) {
     const theme = issue.components[0] || DEFAULT_THEME;
     if (!byTheme.has(theme)) byTheme.set(theme, []);
     byTheme.get(theme).push(issue);
@@ -105,8 +106,8 @@ export function renderMarkdown(versionName, sections) {
  * @param {object[]} issues Normalised issues.
  * @returns {{ markdown: string, sections: object[], shipped: number, excluded: string[], themes: string[] }}
  */
-export function buildReleaseNotes(versionName, issues) {
-  const sections = buildNoteSections(issues);
+export function buildReleaseNotes(versionName, issues, cfg = DEFAULT_CONFIG) {
+  const sections = buildNoteSections(issues, cfg);
   const notShipped = sections.find((s) => s.kind === 'notShipped');
   return {
     markdown: renderMarkdown(versionName, sections),

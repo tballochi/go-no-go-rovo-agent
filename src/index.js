@@ -9,7 +9,12 @@
  * deterministic logic (scoring.js, notes.js, record.js), shape a compact
  * answer. The language model never computes anything itself.
  *
- * Four actions write, and each one does exactly one kind of change:
+ * Team rules: every assessment uses the rules stored on the Jira project
+ * (config.js, a project property), or the default rules when there are none.
+ * The rules used are returned with every answer, so the agent can say so.
+ *
+ * Five actions write, and each one does exactly one kind of change:
+ *  - updateGateRules         stores the team's rules on the project  (UPDATE)
  *  - moveIssuesOutOfRelease  takes named issues out of a version     (UPDATE)
  *  - commentOnBlockers       explains the block on each blocker      (CREATE)
  *  - releaseVersion          marks a GO version released in Jira     (UPDATE)
@@ -18,10 +23,11 @@
  * run (observed on a live site on 2026-12-18): a human approves every write.
  * What is written is decided by the pure functions in plans.js, never by the model.
  */
-import { loadRelease, UserFacingError, editIssue, addComment, markVersionReleased } from './jira.js';
+import { loadRelease, resolveProject, UserFacingError, editIssue, addComment, markVersionReleased, getProjectRules, setProjectRules, deleteProjectRules } from './jira.js';
+import { PROPERTY_KEY, resolveConfig, planConfigChange, describeConfig } from './config.js';
 import { matchVersion } from './versions.js';
 import { planMoveOut, fixVersionUpdate, pickTargetVersion, releaseGuard, planBlockerComments, isoDate } from './plans.js';
-import { assessReadiness, simulateDescope, RULES, GO_THRESHOLD } from './scoring.js';
+import { assessReadiness, simulateDescope, RULES } from './scoring.js';
 import { buildReleaseNotes } from './notes.js';
 import { buildDecisionRecord } from './record.js';
 import { resolveSpaceForUser, createPage } from './confluence.js';
@@ -65,20 +71,34 @@ function safe(handler) {
   };
 }
 
-/** Header shared by every answer: what was read, so the agent can cite it. */
-const header = ({ project, version, issues }) => ({
+/** The team's rules for a project: stored on the project, or the defaults. */
+async function loadRules(projectKey) {
+  const { config, source, warnings } = resolveConfig(await getProjectRules(projectKey, PROPERTY_KEY));
+  return { cfg: config, rules: describeConfig(config, source), ruleWarnings: warnings };
+}
+
+/** loadRelease + the team's rules: what every assessment needs. */
+async function loadGate(payload) {
+  const release = await loadRelease(projectFrom(payload), payload.version);
+  return { ...release, ...(await loadRules(release.project.key)) };
+}
+
+/** Header shared by every answer: what was read, and with which rules, so the agent can cite it. */
+const header = ({ project, version, issues, rules, ruleWarnings }) => ({
   ok: true,
   project: { key: project.key, name: project.name },
   version: { name: version.name, released: version.released, releaseDate: version.releaseDate },
   issueCount: issues.length,
+  rulesUsed: rules ? { source: rules.source, goThreshold: rules.goThreshold, switchedOff: rules.switchedOff } : undefined,
+  ...(ruleWarnings && ruleWarnings.length ? { ruleWarnings } : {}),
 });
 
-const rulebook = () => Object.entries(RULES).map(([id, r]) => ({ id, severity: r.severity, weight: r.weight, title: r.title, explain: r.explain }));
-const scoringRule = `score = max(0, 100 - sum of rule weights). GO requires zero blockers and score >= ${GO_THRESHOLD}.`;
+const rulebook = (cfg) => Object.entries(RULES).map(([id, r]) => ({ id, severity: r.severity, weight: cfg.weights[id], title: r.title, explain: r.explain }));
+const scoringRule = (cfg) => `score = max(0, 100 - sum of rule weights). GO requires zero blockers and score >= ${cfg.goThreshold}. Blockers always block.`;
 
 /** Action 1: the raw facts of a release, compact. */
 export const getReleaseIssues = safe(async (payload) => {
-  const release = await loadRelease(projectFrom(payload), payload.version);
+  const release = await loadGate(payload);
   return {
     ...header(release),
     issues: release.issues.map((i) => ({
@@ -98,10 +118,10 @@ export const getReleaseIssues = safe(async (payload) => {
 
 /** Action 2: the deterministic gate, with an optional descoping simulation. */
 export const assessRelease = safe(async (payload) => {
-  const release = await loadRelease(projectFrom(payload), payload.version);
+  const release = await loadGate(payload);
   const descope = parseKeys(payload.descope);
   if (descope.length > 0) {
-    const sim = simulateDescope(release.issues, descope);
+    const sim = simulateDescope(release.issues, descope, release.cfg);
     return {
       ...header(release),
       mode: 'SIMULATION: nothing was changed in Jira',
@@ -111,18 +131,18 @@ export const assessRelease = safe(async (payload) => {
       after: { verdict: sim.simulated.verdict, score: sim.simulated.score, formula: sim.simulated.formula, reasons: sim.simulated.reasons },
       delta: sim.delta,
       remainingFindings: sim.simulated.findings,
-      scoring: scoringRule,
+      scoring: scoringRule(release.cfg),
     };
   }
-  const assessment = assessReadiness(release.issues);
-  return { ...header(release), mode: 'LIVE', ...assessment, rulebook: rulebook(), scoring: scoringRule };
+  const assessment = assessReadiness(release.issues, release.cfg);
+  return { ...header(release), mode: 'LIVE', ...assessment, rulebook: rulebook(release.cfg), scoring: scoringRule(release.cfg) };
 });
 
 /** Action 3: the release notes draft, with the verdict attached as a warning. */
 export const draftReleaseNotes = safe(async (payload) => {
-  const release = await loadRelease(projectFrom(payload), payload.version);
-  const assessment = assessReadiness(release.issues);
-  const notes = buildReleaseNotes(release.version.name, release.issues);
+  const release = await loadGate(payload);
+  const assessment = assessReadiness(release.issues, release.cfg);
+  const notes = buildReleaseNotes(release.version.name, release.issues, release.cfg);
   return {
     ...header(release),
     verdict: assessment.verdict,
@@ -137,15 +157,15 @@ export const draftReleaseNotes = safe(async (payload) => {
  * Runs only after the user confirmed Rovo's confirmation card (actionVerb CREATE).
  */
 export const publishDecisionRecord = safe(async (payload) => {
-  const release = await loadRelease(projectFrom(payload), payload.version);
+  const release = await loadGate(payload);
   // The accountId comes from the Forge context, never from the inputs (inputs are model-controlled).
   const accountId = payload.context?.accountId;
   const space = await resolveSpaceForUser(payload.space, accountId);
-  const assessment = assessReadiness(release.issues);
-  const notes = buildReleaseNotes(release.version.name, release.issues);
+  const assessment = assessReadiness(release.issues, release.cfg);
+  const notes = buildReleaseNotes(release.version.name, release.issues, release.cfg);
   const issueUrls = Object.fromEntries(release.issues.map((i) => [i.key, i.url]));
   const record = buildDecisionRecord({
-    project: release.project, version: release.version, assessment, notes, issueUrls, generatedAt: new Date(),
+    project: release.project, version: release.version, assessment, notes, issueUrls, generatedAt: new Date(), rules: release.rules,
   });
 
   const page = await createPage(space, record.title, record.storage);
@@ -153,8 +173,8 @@ export const publishDecisionRecord = safe(async (payload) => {
 });
 
 /** Short live assessment, returned after every Jira write so the agent shows the new state. */
-const liveSummary = (issues) => {
-  const a = assessReadiness(issues);
+const liveSummary = (issues, cfg) => {
+  const a = assessReadiness(issues, cfg);
   return { verdict: a.verdict, score: a.score, formula: a.formula, blockers: a.findings.filter((f) => f.severity === 'blocker').map((f) => ({ key: f.key, rule: f.rule, detail: f.detail })) };
 };
 
@@ -164,14 +184,14 @@ const liveSummary = (issues) => {
  * Each issue is edited separately, so one refusal does not hide the others.
  */
 export const moveIssuesOutOfRelease = safe(async (payload) => {
-  const release = await loadRelease(projectFrom(payload), payload.version);
+  const release = await loadGate(payload);
   const keys = parseKeys(payload.keys);
   if (keys.length === 0) throw new UserFacingError('Which Jira keys should I move out of the release? For example "ORB-2, ORB-5".');
 
   const picked = pickTargetVersion(release.versions, release.version, payload.targetVersion, matchVersion);
   if (picked.error) throw new UserFacingError(picked.error, { availableVersions: picked.availableVersions });
 
-  const before = liveSummary(release.issues);
+  const before = liveSummary(release.issues, release.cfg);
   const plan = planMoveOut(release.issues, keys, picked.target);
   const moved = [];
   const failed = [];
@@ -195,7 +215,7 @@ export const moveIssuesOutOfRelease = safe(async (payload) => {
     notInRelease: plan.notInRelease,
     failed,
     before: { verdict: before.verdict, score: before.score },
-    after: liveSummary(remaining),
+    after: liveSummary(remaining, release.cfg),
   };
 });
 
@@ -204,8 +224,8 @@ export const moveIssuesOutOfRelease = safe(async (payload) => {
  * what blocks the release and how to clear it. actionVerb CREATE (confirmation card).
  */
 export const commentOnBlockers = safe(async (payload) => {
-  const release = await loadRelease(projectFrom(payload), payload.version);
-  const plan = planBlockerComments(release.version.name, release.issues);
+  const release = await loadGate(payload);
+  const plan = planBlockerComments(release.version.name, release.issues, release.cfg);
   if (plan.length === 0) return { ...header(release), commented: [], message: 'No blocker in this release, so no comment was posted.' };
   const commented = [];
   const failed = [];
@@ -226,8 +246,8 @@ export const commentOnBlockers = safe(async (payload) => {
  * actionVerb UPDATE (confirmation card).
  */
 export const releaseVersion = safe(async (payload) => {
-  const release = await loadRelease(projectFrom(payload), payload.version);
-  const guard = releaseGuard(release.version, release.issues);
+  const release = await loadGate(payload);
+  const guard = releaseGuard(release.version, release.issues, release.cfg);
   if (!guard.allowed) {
     return {
       ...header(release),
@@ -248,4 +268,65 @@ export const releaseVersion = safe(async (payload) => {
     score: guard.assessment.score,
     formula: guard.assessment.formula,
   };
+});
+
+/**
+ * Action 8: show the gate rules a project uses (team rules or defaults). Read only.
+ */
+export const getGateRules = safe(async (payload) => {
+  const project = await resolveProject(projectFrom(payload));
+  const { rules, ruleWarnings } = await loadRules(project.key);
+  return {
+    ok: true,
+    project: { key: project.key, name: project.name },
+    rules,
+    ruleWarnings,
+    rulebook: Object.entries(RULES).map(([id, r]) => ({ id, severity: r.severity, weight: rules.weights[id], title: r.title })),
+    note: 'Blocker rules can be re-weighted but never switched off. Changing the rules needs the Administer Projects permission in Jira.',
+  };
+});
+
+/**
+ * Action 9: change the team's gate rules, stored on the Jira project as a project property.
+ * actionVerb UPDATE (confirmation card). Written as the user: Jira only accepts it from a
+ * project admin. What changes is decided by config.planConfigChange, never by the model.
+ * If a version is given, it is re-assessed with the old and the new rules.
+ */
+export const updateGateRules = safe(async (payload) => {
+  const project = await resolveProject(projectFrom(payload));
+  const current = await loadRules(project.key);
+  const plan = planConfigChange(current.cfg, payload);
+  if (plan.errors.length > 0) {
+    return { ok: false, project: { key: project.key }, changed: false, errors: plan.errors, message: 'Nothing was changed in Jira.' };
+  }
+  if (plan.reset) {
+    if (current.rules.source.startsWith('Default')) {
+      return { ok: true, project: { key: project.key }, changed: false, message: 'This project already uses the default rules. Nothing was changed.', rules: current.rules };
+    }
+    await deleteProjectRules(project.key, PROPERTY_KEY);
+    return { ok: true, project: { key: project.key, name: project.name }, mode: 'APPLIED: team rules removed, default rules apply', changed: true, changes: plan.changes, rules: describeConfig(plan.next, 'default') };
+  }
+  if (plan.changes.length === 0) {
+    return { ok: true, project: { key: project.key }, changed: false, message: 'These are already the rules. Nothing was changed.', rules: current.rules };
+  }
+  await setProjectRules(project.key, PROPERTY_KEY, plan.next);
+  const answer = {
+    ok: true,
+    project: { key: project.key, name: project.name },
+    mode: 'APPLIED: team rules stored on the Jira project',
+    changed: true,
+    changes: plan.changes,
+    rules: describeConfig(plan.next, 'project'),
+  };
+  if (payload.version) {
+    const release = await loadRelease(project.key, payload.version);
+    const before = assessReadiness(release.issues, current.cfg);
+    const after = assessReadiness(release.issues, plan.next);
+    answer.reassessed = {
+      version: release.version.name,
+      before: { verdict: before.verdict, score: before.score, formula: before.formula },
+      after: { verdict: after.verdict, score: after.score, formula: after.formula },
+    };
+  }
+  return answer;
 });

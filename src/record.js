@@ -51,10 +51,11 @@ export function recordTitle({ projectKey, versionName, verdict, score, generated
  *   notes: ReturnType<import('./notes.js').buildReleaseNotes>,
  *   issueUrls: Record<string, string|null>,
  *   generatedAt: Date,
+ *   rules?: { source: string, goThreshold: number, breakingLabels: string[], criticalPriorities: string[], switchedOff: string[] },
  * }} input
  * @returns {{ title: string, storage: string }}
  */
-export function buildDecisionRecord({ project, version, assessment, notes, issueUrls, generatedAt }) {
+export function buildDecisionRecord({ project, version, assessment, notes, issueUrls, generatedAt, rules }) {
   const a = assessment;
   const isGo = a.verdict === 'GO';
   const parts = [];
@@ -78,6 +79,12 @@ export function buildDecisionRecord({ project, version, assessment, notes, issue
   parts.push('<h2>How the score is computed</h2>');
   parts.push(`<p><code>${esc(a.formula)}</code></p>`);
   parts.push('<p>Fixed rules, no AI in the computation: the same Jira data always gives the same score.</p>');
+  // The rules used are part of the record: a decision can only be defended with them.
+  if (rules) {
+    parts.push(`<p><strong>Rules used:</strong> ${esc(rules.source)}. GO threshold ${rules.goThreshold}. `
+      + `Breaking-change labels: ${esc(rules.breakingLabels.join(', '))}. Critical priorities: ${esc(rules.criticalPriorities.join(', '))}.`
+      + `${rules.switchedOff.length ? ` Rules switched off: ${esc(rules.switchedOff.join(', '))}.` : ''}</p>`);
+  }
 
   // 4. Risks table.
   parts.push('<h2>Risks</h2>');

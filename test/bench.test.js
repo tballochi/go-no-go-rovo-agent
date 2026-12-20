@@ -16,4 +16,6 @@ test('synthetic benchmark: no miss, no false alarm, deterministic, guard holds',
   assert.equal(r.deterministicUnderReordering, '60/60');
   assert.equal(r.releaseGuardViolations, '0/60');
   assert.equal(r.scoreMatchesGroundTruth, '60/60');
+  assert.equal(r.teamRulesScoreMatches, '60/60');
+  assert.equal(r.teamRulesBlockerLeaks, '0/60');
 });

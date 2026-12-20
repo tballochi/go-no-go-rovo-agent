@@ -30,6 +30,12 @@ modules:
         - "Tell the owners", "comment on the blockers", "flag the blockers in Jira": call comment-on-blockers.
         - "Release it", "ship it", "mark the version released": call release-version. The code re-checks the gate and refuses
           a NO-GO version; if the result says released false, relay the message and the blockers, never say it was released.
+        - "What are the rules", "how is the score computed for ORB", "show our gate rules": call get-gate-rules.
+        - "Set the GO threshold to 70", "treat api-break as a breaking change", "switch off the estimate rule", "our critical priority is P1",
+          "reset the rules": call update-gate-rules with only the fields the user asked to change (and version if the user named one,
+          to show before and after). Blocker rules can be re-weighted but never switched off; if errors come back, relay them.
+          Only call it when the user clearly asked to change the rules.
+        Every answer carries rulesUsed. If its source is team rules, say so in one short line after the verdict (with the GO threshold).
         Every action that changes Jira or Confluence runs only after the user confirms Rovo's confirmation card.
         After a change, report exactly what the result says was done (moved, commented, released, failed) and the new score.
         - When the user asks again after fixing something in Jira, call the action again. Never reuse an earlier result.
@@ -66,14 +72,18 @@ modules:
         - Write the release notes for ORB 2.4.0
         - What if we move ORB-2 and ORB-5 out of 2.4?
         - Release ORB 2.5.0 if it passes the gate
+        - Show the gate rules of ORB
       # followUpPrompt: Rovo uses it to suggest next questions after each answer.
       # We steer suggestions toward the things this agent can actually do, in the order of the release workflow.
       followUpPrompt: |
         Suggest up to three short follow-up questions the Product Owner could ask next, only among these actions:
         re-check the readiness of the same version, simulate moving specific blocking Jira keys out of the release,
         apply that move for real after a simulation, comment on the blocking issues in Jira, release the version when it is GO,
-        draft the release notes for that version, or publish the decision record to a Confluence space.
-        Never suggest releasing a NO-GO version. Use the real project key, version and Jira keys from the conversation.
+        draft the release notes for that version, publish the decision record to a Confluence space,
+        or show the gate rules of the project.
+        Never suggest releasing a NO-GO version. Use the real project key and version from the conversation.
+        Only name a Jira key if an action result in this conversation returned it as a blocker or finding; otherwise name no key.
+        After a rules answer, suggest re-checking a version with the new rules, not descoping.
         Never suggest anything else.
       actions:
         - assess-release-readiness
@@ -83,6 +93,8 @@ modules:
         - move-issues-out-of-release
         - comment-on-blockers
         - release-version
+        - get-gate-rules
+        - update-gate-rules
   action:
     - key: assess-release-readiness
       name: Assess release readiness
@@ -232,7 +244,82 @@ modules:
           type: string
           required: true
           description: Version (release) name, for example 2.5 or 2.5.0.
+    - key: get-gate-rules
+      name: Get gate rules
+      function: getGateRules
+      actionVerb: GET
+      description: >
+        Shows the release gate rules a Jira project uses: the team rules stored on the project, or the default rules.
+        Threshold, breaking-change labels, critical priorities, migration keyword and the weight of each rule.
+      inputs:
+        project:
+          title: Project
+          type: string
+          required: false
+          description: Jira project key (for example ORB) or project name.
+    - key: update-gate-rules
+      name: Update gate rules
+      function: updateGateRules
+      actionVerb: UPDATE
+      description: >
+        Changes the team's release gate rules, stored on the Jira project (needs the Administer Projects permission).
+        Only set the fields the user asked to change. Blocker rules can be re-weighted but never switched off.
+      inputs:
+        project:
+          title: Project
+          type: string
+          required: false
+          description: Jira project key (for example ORB) or project name.
+        goThreshold:
+          title: GO threshold
+          type: string
+          required: false
+          description: New minimum score for a GO, a whole number from 0 to 100, for example "70".
+        addBreakingLabels:
+          title: Labels to add as breaking change
+          type: string
+          required: false
+          description: Comma-separated Jira labels that mark a breaking change, for example "api-break".
+        removeBreakingLabels:
+          title: Labels to remove from breaking change
+          type: string
+          required: false
+          description: Comma-separated labels that should no longer mark a breaking change.
+        addCriticalPriorities:
+          title: Priorities to add as critical
+          type: string
+          required: false
+          description: Comma-separated Jira priority names treated as critical, for example "P1".
+        removeCriticalPriorities:
+          title: Priorities to remove from critical
+          type: string
+          required: false
+          description: Comma-separated priority names that should no longer be critical.
+        migrationKeyword:
+          title: Migration keyword
+          type: string
+          required: false
+          description: Word that a breaking change description must contain to count as documented, for example "upgrade".
+        weights:
+          title: Rule weights
+          type: string
+          required: false
+          description: Comma-separated RULE=weight pairs, for example "UNESTIMATED=0, MISSING_DESCRIPTION=5". Rules are CRITICAL_BUG_OPEN, BREAKING_CHANGE_UNDOCUMENTED, UNFINISHED_ISSUE, MISSING_DESCRIPTION, UNESTIMATED. 0 switches a non-blocker rule off.
+        reset:
+          title: Reset to default
+          type: string
+          required: false
+          description: Set to "true" only if the user asked to go back to the default rules.
+        version:
+          title: Version to re-assess
+          type: string
+          required: false
+          description: Optional version name. If given, the answer shows its verdict before and after the change.
   function:
+    - key: getGateRules
+      handler: index.getGateRules
+    - key: updateGateRules
+      handler: index.updateGateRules
     - key: moveIssuesOutOfRelease
       handler: index.moveIssuesOutOfRelease
     - key: commentOnBlockers

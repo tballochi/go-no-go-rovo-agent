@@ -7,7 +7,7 @@
 
 <sub>Real screenshots of Rovo Chat on our demo site. The project "Orbit Mobile" and all its data are fictional.</sub>
 
-`Atlassian Forge` · `Rovo agent` · `7 actions` · `0 LLM calls from the app` · `0 storage` · `0 external egress` · `32 tests` · `500-version synthetic benchmark`
+`Atlassian Forge` · `Rovo agent` · `9 actions` · `0 LLM calls from the app` · `0 storage` · `0 external egress` · `42 tests` · `500-version synthetic benchmark`
 
 ---
 
@@ -17,7 +17,7 @@ It is Friday, 4 pm. Release 2.4 ships on Monday, and everyone waits for one word
 
 The answer is spread across the version's issues. A critical bug is still open: the payment screen crashes on Android 14. A breaking change has no migration notes. Some work was never estimated. Finding all of it means opening every issue, one by one. Then come the follow-ups: tell the owners, cut scope, mark the release, write it up.
 
-For the author, that is **about half a day of work before every release** (my own estimate, by hand). And on Monday morning the decision is still hard to defend: "why did we ship with that bug open?"
+In the author's own Product Owner team, that is **about half a day of work before every release** (the team's experience, not a measured study). And on Monday morning the decision is still hard to defend: "why did we ship with that bug open?"
 
 A generic AI assistant does not fix this. Ask it twice and you can get two answers. A release gate cannot be an opinion.
 
@@ -75,7 +75,8 @@ The score is computed by code, not by the model. Rovo understands the question a
    - `Release ORB 2.4.0` Expected: **refused**, still NO-GO. Nothing changes in Jira.
    - In Jira, move ORB-1 to Done and add a "Migration" heading to the description of ORB-3. Ask again. Expected: **GO, score 88/100**.
    - `Release ORB 2.4.0` Expected: version 2.4.0 marked released today.
-6. Publish the decision: create any Confluence space you can edit (for example key `ORBREL`), then ask `Publish the decision record for ORB 2.4 in space ORBREL`. Rovo shows a confirmation card; after you confirm, the agent returns a link to the new page: verdict badge, score arithmetic, risks linked to Jira, release notes.
+6. Tune the gate to your team: ask `Show the gate rules of ORB`, then `For ORB, treat the label api-break as a breaking change and set the GO threshold to 90, and show me 2.4`. Rovo shows a confirmation card; the answer shows the verdict of 2.4 before and after. Then try `Switch off the critical bug rule for ORB`. Expected: **refused**, blockers always block. Reset with `Reset the gate rules of ORB`.
+7. Publish the decision: create any Confluence space you can edit (for example key `ORBREL`), then ask `Publish the decision record for ORB 2.4 in space ORBREL`. Rovo shows a confirmation card; after you confirm, the agent returns a link to the new page: verdict badge, score arithmetic, risks linked to Jira, release notes.
 
 ## How the gate works
 
@@ -90,6 +91,24 @@ Each finding removes a fixed number of points from 100.
 | Not estimated | minor | 3 | A story or task (not a bug, epic or sub-task) has no story points |
 
 **Verdict:** GO only if there is no blocker and the score is at least 80. An empty version is NO-GO.
+
+### Team rules
+
+Every team has its own conventions, so the gate is configurable per Jira project, from the chat:
+
+| What a team can change | Example request |
+|---|---|
+| GO threshold (0 to 100) | `Set the GO threshold of ORB to 90` |
+| Labels that mark a breaking change | `Treat api-break as a breaking change` |
+| Priority names that count as critical | `Our critical priorities are P0 and P1` |
+| The word that documents a breaking change | `Use "upgrade guide" as the migration keyword` |
+| The weight of each rule, or switch off a minor rule | `Switch off the estimate rule` |
+
+- **Stored on the project itself**, as the Jira project property `go-no-go-rules`. No app storage, nothing leaves Jira.
+- **Only a project admin can change them.** The write is made as the user, and Jira requires Administer Projects. It runs after Rovo's confirmation card, like every write.
+- **Blockers always block.** A blocker rule can be re-weighted but never switched off, and a lower threshold never lets a blocker through. This is enforced in `src/config.js` and checked by the benchmark on 500 random team configurations.
+- **Every answer says which rules it used**, and the Confluence decision record lists them, so a decision can be defended with the rules of the day.
+- Without stored rules, the defaults above apply: the app behaves exactly as shipped.
 
 ## Measured results
 
@@ -112,6 +131,8 @@ The benchmark generates 500 fictional Jira versions (16,107 issues, 3 to 60 per 
 | Verdict equal to the expected verdict | 500 / 500 (83 GO, 417 NO-GO) |
 | Same result with the issues in reverse order | 500 / 500 |
 | NO-GO versions the release guard let through | 0 / 500 |
+| Score equal to the expected score under a random team configuration | 500 / 500 |
+| Versions with a blocker that a random team configuration turned into GO | 0 / 500 |
 | Gate computation time | 0.04 ms per version on a laptop |
 
 **What this proves, and what it does not.** It proves that the code applies its written rules exactly, on varied and localised data, including edge cases. It does not prove that these rules are the right ones for your team, or measure accuracy on real-world backlogs. A smaller run of the benchmark is part of `npm test`.
@@ -125,18 +146,18 @@ The score tells you which rules failed. It does not predict how users will feel 
 ```mermaid
 flowchart LR
   U([Product Owner]) -->|plain English| R[Rovo Chat<br/>agent Go/No-Go]
-  R -->|3 GET actions| F[Forge functions<br/>src/index.js]
-  R -->|4 write actions<br/>after a confirmation card| F
-  F -->|asUser| J[(Jira REST v3<br/>versions, search/jql,<br/>edit issue, comment,<br/>release version)]
+  R -->|4 GET actions| F[Forge functions<br/>src/index.js]
+  R -->|5 write actions<br/>after a confirmation card| F
+  F -->|asUser| J[(Jira REST v3<br/>versions, search/jql,<br/>edit issue, comment,<br/>release version,<br/>project property)]
   F -->|asApp after the user's<br/>permission check| C[(Confluence REST<br/>decision page)]
   F --> P[Pure logic, unit tested<br/>normalize, scoring, notes,<br/>record, plans]
   P -->|facts and arithmetic| R
 ```
 
-- **Read actions (GET):** `assess-release-readiness` (with optional `descope` simulation), `draft-release-notes`, `get-release-issues`.
-- **Write actions, each behind a confirmation card:** `move-issues-out-of-release` (UPDATE), `comment-on-blockers` (CREATE), `release-version` (UPDATE), `publish-decision-record` (CREATE).
+- **Read actions (GET):** `assess-release-readiness` (with optional `descope` simulation), `draft-release-notes`, `get-release-issues`, `get-gate-rules`.
+- **Write actions, each behind a confirmation card:** `move-issues-out-of-release` (UPDATE), `comment-on-blockers` (CREATE), `release-version` (UPDATE), `publish-decision-record` (CREATE), `update-gate-rules` (UPDATE).
 - **What gets written is decided by code.** `src/plans.js` only moves keys that are really in the release, merges several blockers of one issue into one comment, and refuses to release a version that is not GO, re-checked from live Jira data at the moment of release.
-- **Scopes, each tied to an action:** `read:jira-work` (read the version), `write:jira-work` (move issues out, comments), `manage:jira-project` (mark a version released), `read:space:confluence`, `write:page:confluence`, `read:content.permission:confluence` (publish, after checking the user may edit the space). Endpoints, permissions and scopes were read in Atlassian's official REST v3 OpenAPI spec.
+- **Scopes, each tied to an action:** `read:jira-work` (read the version and the team rules), `write:jira-work` (move issues out, comments), `manage:jira-project` (mark a version released, store the team rules), `read:space:confluence`, `write:page:confluence`, `read:content.permission:confluence` (publish, after checking the user may edit the space). Endpoints, permissions and scopes were read in Atlassian's official REST v3 OpenAPI spec.
 - **Guided next step:** a `followUpPrompt` makes Rovo suggest the next useful step in release order with the real Jira keys, and never suggests releasing a NO-GO version.
 - **No LLM call from our code, no storage, no external egress.** Rovo does the conversation; our functions provide data and arithmetic.
 
@@ -163,13 +184,13 @@ flowchart LR
 ## What's next
 
 - **A real team.** The author will present Go/No-Go to the Product Owner team at their company, a global container shipping line, as a candidate for their own release checks. Their conventions will decide which rules become configurable first.
-- Team-specific rules and weights, set by an admin.
+- Rules per issue type or per component, on top of the per-project rules.
 - "What changed since the last decision?", comparing with the previous record.
 - Running the gate from Jira Automation before a release date.
 
 ## Limits
 
-- The rules are a fixed, opinionated set. Teams with other conventions (another label for breaking changes, another priority scheme) would need to adapt `src/scoring.js`.
+- Teams can tune thresholds, names and weights, but the five rules themselves are fixed. A new kind of rule needs a change in `src/scoring.js`.
 - Releasing needs the Administer Projects permission in Jira, as it does by hand. A PO without it gets a clear refusal.
 - Moving issues out unschedules them unless the user names a target version. The app does not create versions.
 - Comments are posted again if the user asks again; the app does not deduplicate them.
@@ -182,7 +203,7 @@ flowchart LR
 
 ```
 npm install
-npm test              # 32 tests, node:test, no extra dependency
+npm test              # 42 tests, node:test, no extra dependency
 npm run bench         # 500 synthetic versions; SEED and VERSIONS can be set
 forge deploy -e development
 forge install --upgrade

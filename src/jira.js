@@ -90,6 +90,39 @@ export async function markVersionReleased(versionId, releaseDate) {
 }
 
 /**
+ * Reads the team's gate rules stored on the project (project property, see config.js).
+ * Returns undefined when the project has none (Jira answers 404), so the default rules apply.
+ * Needs Browse Projects, like every other read here.
+ */
+export async function getProjectRules(projectKey, propertyKey) {
+  try {
+    const property = await getJson(route`/rest/api/3/project/${projectKey}/properties/${propertyKey}`);
+    return property?.value;
+  } catch (error) {
+    if (error.status === 404) return undefined;
+    throw error;
+  }
+}
+
+/**
+ * Stores the team's gate rules on the project, as the user. Jira only accepts it
+ * from a project admin (Administer Projects or Administer Jira); anyone else gets
+ * a clear refusal from sendJson.
+ */
+export async function setProjectRules(projectKey, propertyKey, value) {
+  await sendJson('PUT', route`/rest/api/3/project/${projectKey}/properties/${propertyKey}`, value);
+}
+
+/** Removes the team's rules from the project, so the default rules apply again. Same permission as setProjectRules. */
+export async function deleteProjectRules(projectKey, propertyKey) {
+  const response = await api.asUser().requestJira(route`/rest/api/3/project/${projectKey}/properties/${propertyKey}`, { method: 'DELETE' });
+  if (response.status === 403 || response.status === 401) {
+    throw new UserFacingError('Jira refused this change: your Jira account does not have the permission it needs. Nothing was changed by this step.');
+  }
+  if (!response.ok && response.status !== 404) throw new Error(`Jira returned ${response.status} when deleting the project property.`);
+}
+
+/**
  * Finds a project from what the user typed: a key ("ORB") or a name ("Orbit").
  * @returns {Promise<{ id: string, key: string, name: string }>}
  */

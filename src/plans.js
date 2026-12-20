@@ -64,8 +64,8 @@ export function pickTargetVersion(versions, source, targetInput, matchVersion) {
  * when the deterministic assessment says GO. The model cannot talk its way past it.
  * @returns {{ allowed: boolean, reason?: string, assessment: object }}
  */
-export function releaseGuard(version, issues) {
-  const assessment = assessReadiness(issues);
+export function releaseGuard(version, issues, cfg) {
+  const assessment = assessReadiness(issues, cfg);
   if (version.released) return { allowed: false, reason: `Version ${version.name} is already released.`, assessment };
   if (assessment.verdict !== 'GO') {
     return {
@@ -84,8 +84,8 @@ export const isoDate = (date) => date.toISOString().slice(0, 10);
  * Plans one comment per blocking issue (several blockers on one issue are merged).
  * @returns {{ key: string, rules: string[], body: object }[]} body is ADF
  */
-export function planBlockerComments(versionName, issues) {
-  const { findings, score } = assessReadiness(issues);
+export function planBlockerComments(versionName, issues, cfg) {
+  const { findings, score } = assessReadiness(issues, cfg);
   const byKey = new Map();
   for (const f of findings.filter((x) => x.severity === 'blocker')) {
     if (!byKey.has(f.key)) byKey.set(f.key, []);
@@ -94,12 +94,12 @@ export function planBlockerComments(versionName, issues) {
   return [...byKey.entries()].map(([key, list]) => ({
     key,
     rules: list.map((f) => f.rule),
-    body: blockerCommentAdf(versionName, score, list),
+    body: blockerCommentAdf(versionName, score, list, cfg),
   }));
 }
 
 /** Atlassian Document Format body of a blocker comment. Plain, factual, no emoji. */
-export function blockerCommentAdf(versionName, score, findings) {
+export function blockerCommentAdf(versionName, score, findings, cfg) {
   const text = (t, marks) => ({ type: 'text', text: t, ...(marks ? { marks } : {}) });
   const para = (...content) => ({ type: 'paragraph', content });
   return {
@@ -114,15 +114,16 @@ export function blockerCommentAdf(versionName, score, findings) {
           content: [para(text(`${RULES[f.rule].title}: `, [{ type: 'strong' }]), text(f.detail || RULES[f.rule].explain))],
         })),
       },
-      para(text('What clears it: ', [{ type: 'strong' }]), text(findings.map((f) => howToClear(f.rule)).join(' '))),
+      para(text('What clears it: ', [{ type: 'strong' }]), text(findings.map((f) => howToClear(f.rule, cfg)).join(' '))),
       para(text('Posted by the Go/No-Go Rovo agent after the Product Owner confirmed.', [{ type: 'em' }])),
     ],
   };
 }
 
 /** The concrete fix for each blocking rule, as the scoring rules define it. */
-export function howToClear(rule) {
+export function howToClear(rule, cfg) {
+  const keyword = cfg?.migrationKeyword ? cfg.migrationKeyword.charAt(0).toUpperCase() + cfg.migrationKeyword.slice(1) : 'Migration';
   if (rule === 'CRITICAL_BUG_OPEN') return 'Fix the bug and move it to Done, or move it out of the release.';
-  if (rule === 'BREAKING_CHANGE_UNDOCUMENTED') return 'Add a "Migration" section to the description explaining what users must change.';
+  if (rule === 'BREAKING_CHANGE_UNDOCUMENTED') return `Add a "${keyword}" section to the description explaining what users must change.`;
   return 'Resolve it or move it out of the release.';
 }

@@ -21,6 +21,7 @@
 import { normalizeIssue } from '../src/normalize.js';
 import { assessReadiness, findRisks, RULES, GO_THRESHOLD } from '../src/scoring.js';
 import { releaseGuard } from '../src/plans.js';
+import { cloneDefault, BLOCKER_RULES } from '../src/config.js';
 
 // ---------- deterministic random generator (mulberry32) ----------
 function rng(seed) {
@@ -37,6 +38,8 @@ function rng(seed) {
 const SEED = Number(process.env.SEED || 42);
 const VERSIONS = Number(process.env.VERSIONS || 500);
 const rand = rng(SEED);
+// Separate stream for the team rules, so adding them does not change the generated data.
+const teamRand = rng(SEED + 1000003);
 const pick = (list) => list[Math.floor(rand() * list.length)];
 const chance = (p) => rand() < p;
 
@@ -159,6 +162,9 @@ let deterministic = 0;
 let goVersions = 0;
 let guardViolations = 0;
 let guardChecks = 0;
+let teamChecks = 0;
+let teamScoreAgree = 0;
+let teamBlockerLeaks = 0;
 const perRule = Object.fromEntries(Object.keys(RULES).map((r) => [r, { planted: 0, found: 0 }]));
 const misses = [];
 const falseAlarms = [];
@@ -195,6 +201,20 @@ for (let i = 0; i < VERSIONS; i += 1) {
   const again = assessReadiness([...issues].reverse());
   if (JSON.stringify(again) === JSON.stringify(assessment)) deterministic += 1;
 
+  // Team rules: a random but valid team configuration (threshold and weights).
+  // The expected score is recomputed from the ground truth with the team weights,
+  // and a version with a planted blocker must stay NO-GO whatever the team chose.
+  const team = cloneDefault();
+  team.goThreshold = Math.floor(teamRand() * 101);
+  for (const rule of Object.keys(team.weights)) {
+    team.weights[rule] = BLOCKER_RULES.includes(rule) ? 1 + Math.floor(teamRand() * 40) : Math.floor(teamRand() * 21);
+  }
+  const teamA = assessReadiness(issues, team);
+  const teamExp = Math.max(0, 100 - [...truth].reduce((sum, t) => sum + team.weights[t.split(':')[1]], 0));
+  teamChecks += 1;
+  if (teamA.score === teamExp) teamScoreAgree += 1;
+  if (expBlockers && (teamA.verdict === 'GO' || releaseGuard({ name: `v${i}`, released: false }, issues, team).allowed)) teamBlockerLeaks += 1;
+
   // Release guard: a NO-GO version must never be allowed.
   guardChecks += 1;
   const g = releaseGuard({ name: `v${i}`, released: false }, issues);
@@ -215,9 +235,11 @@ const result = {
   goVersions,
   deterministicUnderReordering: `${deterministic}/${VERSIONS}`,
   releaseGuardViolations: `${guardViolations}/${guardChecks}`,
+  teamRulesScoreMatches: `${teamScoreAgree}/${teamChecks}`,
+  teamRulesBlockerLeaks: `${teamBlockerLeaks}/${teamChecks}`,
   avgMsPerVersion: Number((elapsedMs / VERSIONS).toFixed(3)),
   firstMisses: misses.slice(0, 5),
   firstFalseAlarms: falseAlarms.slice(0, 5),
 };
 console.log(JSON.stringify(result, null, 2));
-if (misses.length || falseAlarms.length || guardViolations || deterministic !== VERSIONS) process.exitCode = 1;
+if (misses.length || falseAlarms.length || guardViolations || deterministic !== VERSIONS || teamBlockerLeaks || teamScoreAgree !== teamChecks) process.exitCode = 1;
